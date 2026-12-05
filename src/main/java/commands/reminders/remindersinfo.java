@@ -201,7 +201,17 @@ public class remindersinfo extends ListenerAdapter {
 		if (weekday == null || weekday.isEmpty()) {
 			return "N/A";
 		}
-		return weekday.substring(0, 1).toUpperCase() + weekday.substring(1);
+		// Deutsch wie in /remindersadd; Unbekanntes bleibt, wie es in der Tabelle steht.
+		return switch (weekday.toLowerCase()) {
+			case "monday" -> "Montag";
+			case "tuesday" -> "Dienstag";
+			case "wednesday" -> "Mittwoch";
+			case "thursday" -> "Donnerstag";
+			case "friday" -> "Freitag";
+			case "saturday" -> "Samstag";
+			case "sunday" -> "Sonntag";
+			default -> weekday.substring(0, 1).toUpperCase() + weekday.substring(1);
+		};
 	}
 
 }

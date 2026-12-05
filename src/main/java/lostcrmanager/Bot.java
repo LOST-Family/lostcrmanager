@@ -816,7 +816,9 @@ public class Bot extends ListenerAdapter {
 
 	private static void updateLastSentDate(int reminderId) {
 		try {
-			LocalDate currentDate = LocalDate.now();
+			// Berliner Datum, wie es checkReminders vergleicht - der Server laeuft in UTC,
+			// zwischen 00:00 und 02:00 Berlin waere das sonst noch der Vortag (doppelter Reminder).
+			LocalDate currentDate = LocalDate.now(ZoneId.of("Europe/Berlin"));
 			Date sqlDate = Date.valueOf(currentDate);
 			String sql = "UPDATE reminders SET last_sent_date = ? WHERE id = ?";
 			try (PreparedStatement pstmt = datautil.Connection.getConnection().prepareStatement(sql)) {
