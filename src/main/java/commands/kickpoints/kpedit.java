@@ -3,6 +3,7 @@ package commands.kickpoints;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -21,6 +22,7 @@ import net.dv8tion.jda.api.interactions.components.ActionRow;
 import net.dv8tion.jda.api.interactions.modals.Modal;
 import net.dv8tion.jda.api.interactions.components.text.TextInput;
 import net.dv8tion.jda.api.interactions.components.text.TextInputStyle;
+import util.KickpunktAblauf;
 import util.MessageUtil;
 
 @SuppressWarnings("null") public class kpedit extends ListenerAdapter {
@@ -57,7 +59,8 @@ import util.MessageUtil;
 
 		if (kp.getDescription() != null) {
 			TextInput reasonti = TextInput.create("reason", "Grund", TextInputStyle.SHORT)
-					.setPlaceholder("z.B. CW Angriff").setValue(kp.getDescription()).setMinLength(1).build();
+					.setPlaceholder("z.B. CW Angriff").setValue(kp.getDescription()).setMinLength(1)
+					.setMaxLength(100).build();
 			TextInput kpamountti = TextInput.create("amount", "Anzahl Kickpunkte", TextInputStyle.SHORT)
 					.setPlaceholder("z.B. 1").setValue(kp.getAmount() + "").setMinLength(1).build();
 			TextInput dateti = TextInput.create("date", "Datum", TextInputStyle.SHORT).setPlaceholder("z.B. 31.01.2025")
@@ -115,14 +118,39 @@ import util.MessageUtil;
 			ZonedDateTime zonedDateTime = dateTime.atZone(zone);
 			Timestamp timestampcreated = Timestamp.from(zonedDateTime.toInstant());
 
-			DBUtil.executeUpdate("UPDATE kickpoints SET description = ?, amount = ?, date = ? WHERE id = ?", reason,
-					amount, timestampcreated, id);
+			// Der Ablauf wandert mit dem Datum mit (siehe KickpunktAblauf)
+			Kickpoint kp = new Kickpoint(id);
+			OffsetDateTime alterAblauf = kp.getExpirationDate();
+			OffsetDateTime neuerAblauf = KickpunktAblauf.mitDatumVerschoben(kp.getDate(), alterAblauf, localdate);
+			int geaendert;
+			if (neuerAblauf != null) {
+				geaendert = DBUtil.executeUpdateZaehle(
+						"UPDATE kickpoints SET description = ?, amount = ?, date = ?, expires_at = ? WHERE id = ?", reason,
+						amount, timestampcreated, Timestamp.from(neuerAblauf.toInstant()), id);
+			} else {
+				geaendert = DBUtil.executeUpdateZaehle(
+						"UPDATE kickpoints SET description = ?, amount = ?, date = ? WHERE id = ?", reason, amount,
+						timestampcreated, id);
+			}
+			if (geaendert < 1) {
+				event.getHook().editOriginalEmbeds(MessageUtil.buildEmbed(title,
+						"Der Kickpunkt konnte nicht gespeichert werden (gibt es ihn noch? Grund höchstens 100 Zeichen).",
+						MessageUtil.EmbedType.ERROR)).queue();
+				return;
+			}
 
 			String desc = "### Der Kickpunkt wurde bearbeitet.\n";
 			desc += "ID: " + id + "\n";
 			desc += "Grund: " + reason + "\n";
 			desc += "Datum: " + date + "\n";
 			desc += "Anzahl: " + amount + "\n";
+			if (neuerAblauf != null) {
+				desc += "Läuft ab: " + neuerAblauf.atZoneSameInstant(zone).format(formatter)
+						+ (neuerAblauf.equals(alterAblauf) ? "" : " (mit dem Datum verschoben)") + "\n";
+				if (neuerAblauf.toInstant().isBefore(java.time.Instant.now())) {
+					desc += "### Achtung: Der Kickpunkt ist bereits abgelaufen.\n";
+				}
+			}
 
 			event.getHook().editOriginalEmbeds(MessageUtil.buildEmbed(title, desc, MessageUtil.EmbedType.SUCCESS))
 					.queue();

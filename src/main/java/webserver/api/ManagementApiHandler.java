@@ -533,8 +533,22 @@ public class ManagementApiHandler implements HttpHandler {
 		ZonedDateTime zonedDateTime = dateTime.atZone(zone);
 		Timestamp timestampcreated = Timestamp.from(zonedDateTime.toInstant());
 
-		DBUtil.executeUpdate("UPDATE kickpoints SET description = ?, amount = ?, date = ? WHERE id = ?",
-				reason, amount, timestampcreated, id);
+		// Der Ablauf wandert mit dem Datum mit (siehe KickpunktAblauf)
+		java.time.OffsetDateTime neuerAblauf = util.KickpunktAblauf.mitDatumVerschoben(kp.getDate(),
+				kp.getExpirationDate(), localdate);
+		int geaendert;
+		if (neuerAblauf != null) {
+			geaendert = DBUtil.executeUpdateZaehle(
+					"UPDATE kickpoints SET description = ?, amount = ?, date = ?, expires_at = ? WHERE id = ?",
+					reason, amount, timestampcreated, Timestamp.from(neuerAblauf.toInstant()), id);
+		} else {
+			geaendert = DBUtil.executeUpdateZaehle(
+					"UPDATE kickpoints SET description = ?, amount = ?, date = ? WHERE id = ?", reason, amount,
+					timestampcreated, id);
+		}
+		if (geaendert < 1) {
+			return error("Failed to update kickpoint", 500);
+		}
 
 		JSONObject response = new JSONObject();
 		response.put("success", true);

@@ -19,6 +19,23 @@ public class DBUtil {
 		}
 	}
 
+	/**
+	 * Wie executeUpdate, gibt aber die Zahl geänderter Zeilen zurück (-1 bei
+	 * SQL-Fehler) – executeUpdate schluckt Fehler, eine Erfolgsmeldung danach
+	 * beweist nichts.
+	 */
+	public static int executeUpdateZaehle(String sql, Object... params) {
+		try (PreparedStatement pstmt = Connection.getConnection().prepareStatement(sql)) {
+			for (int i = 0; i < params.length; i++) {
+				pstmt.setObject(i + 1, params[i]);
+			}
+			return pstmt.executeUpdate();
+		} catch (SQLException e) {
+			System.err.println(e.getMessage());
+			return -1;
+		}
+	}
+
 	public static <T> T getValueFromSQL(String sql, Class<T> clazz, Object... params) {
 		T result = null;
 		try (PreparedStatement pstmt = Connection.getConnection().prepareStatement(sql)) {
