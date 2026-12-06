@@ -144,37 +144,28 @@ import util.MessageUtil;
 		for (int a = 0; a < clanTags.size(); a++) {
 			String clantag = clanTags.get(a);
 			Clan c = new Clan(clantag);
-			ArrayList<Player> playerListClan = c.getPlayersDB();
-			for (int i = 0; i < playerListClan.size(); i++) {
-				event.getHook()
-						.editOriginalEmbeds(MessageUtil.buildEmbed(title,
-								"Lade Spieler " + (i + 1) + " / " + playerListClan.size()
-										+ (clanTags.size() > 1 ? " aus Clan " + (a + 1) + " / " + clanTags.size() : "")
-										+ " von Datenbank in den Cache...",
-								MessageUtil.EmbedType.LOADING))
-						.queue();
-				allPlayers.add(playerListClan.get(i));
-			}
+			// Keine Fortschrittsmeldung je Spieler: hier passiert nichts Langsames, und
+			// Discord laesst nur rund 2 Bearbeitungen je Sekunde zu - jede Meldung stellt
+			// sich vor das Ergebnis (06.12.2026 gemessen: 25 Bearbeitungen = 10,7 s).
+			allPlayers.addAll(c.getPlayersDB());
 		}
 		int playerCount = 0;
-		int fieldCount = 0;
-		int fieldSize = displayFields.contains("Wins") ? displayFields.size() - 1 : displayFields.size();
 		for (Player p : allPlayers) {
 			playerCount++;
 			for (String field : displayFields) {
 				if (field.equals("Wins")) {
 					continue;
 				}
-				fieldCount++;
 				getFieldValue(p, field);
+			}
+			// Eine Meldung je fuenf Spieler statt je Feld und Spieler (Begruendung oben).
+			if (playerCount % 5 == 0 || playerCount == allPlayers.size()) {
 				event.getHook()
 						.editOriginalEmbeds(MessageUtil.buildEmbed(title,
-								"Lade Feld " + fieldCount + "/" + fieldSize + " von Spieler " + playerCount + "/"
-										+ allPlayers.size() + " in den Cache...",
+								"Lade Daten von Spieler " + playerCount + "/" + allPlayers.size() + " in den Cache...",
 								MessageUtil.EmbedType.LOADING))
 						.queue();
 			}
-			fieldCount = 0;
 		}
 
 		// Sort players
