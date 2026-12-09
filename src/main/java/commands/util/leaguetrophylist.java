@@ -374,7 +374,10 @@ public class leaguetrophylist extends ListenerAdapter {
 	}
 
 	@SuppressWarnings("null")
-	private static String formatPlayerLine(Player p) {
+	private static String formatPlayerLine(Player p, Werte w) {
+		if (w == null) {
+			w = OHNE_API;
+		}
 		boolean isMarked = p.isMarked();
 		// Status bestimmen
 		String status;
@@ -428,10 +431,11 @@ public class leaguetrophylist extends ListenerAdapter {
 		}
 
 		// Trophäen- und Liga-Infos
-		int poLTrophies = p.getPoLTrophies() != null ? p.getPoLTrophies() : 0;
-		int strTrophies = p.getSTRTrophies() != null ? p.getSTRTrophies() : 0;
-		int trophies = p.getTrophies() != null ? p.getTrophies() : 0;
-		int leagueNumber = p.getPoLLeagueNumber() != null ? p.getPoLLeagueNumber() : 0;
+		// Aus den einmal geholten Werten, nicht erneut von der API (die würfe hier wieder)
+		int poLTrophies = w.medaillenOderNull();
+		int strTrophies = w.strTrophaeen() != null ? w.strTrophaeen() : 0;
+		int trophies = w.trophaeen() != null ? w.trophaeen() : 0;
+		int leagueNumber = w.ligaOderNull();
 
 		// Wenn trophies == 10.000: STR-Trophies ausgeben
 		int displayTrophies = trophies == 10000 ? strTrophies : trophies;
@@ -442,43 +446,78 @@ public class leaguetrophylist extends ListenerAdapter {
 				p.getNameDB(), p.getTag(), status, discordInfo, noteInfo, leagueNumber, poLTrophies, displayTrophies);
 	}
 
+	/**
+	 * Die API-Werte eines Spielers, einmal geholt. Fehlt die API für ihn (500/503,
+	 * Timeout), liefert holeWerte null – vorher fragte der Comparator die API bei
+	 * jedem Vergleich erneut, die ApiUnavailableException flog aus der Sortierung
+	 * und tötete den Listen-Thread: die stündliche Liste fiel aus (Journal 11/2026:
+	 * viermal „Exception in thread … sortPlayers“).
+	 */
+	record Werte(Integer liga, Integer medaillen, Integer strTrophaeen, Integer trophaeen) {
+		int ligaOderNull() {
+			return liga != null ? liga : 0;
+		}
+
+		int medaillenOderNull() {
+			return medaillen != null ? medaillen : 0;
+		}
+
+		/** Trophäen, bei 10.000 die Seasonal-Trophy-Road-Trophäen. */
+		int sortTrophaeen() {
+			if (trophaeen != null && trophaeen == 10000) {
+				return strTrophaeen != null ? strTrophaeen : 0;
+			}
+			return trophaeen != null ? trophaeen : 0;
+		}
+	}
+
+	static final Werte OHNE_API = new Werte(null, null, null, null);
+
+	static Werte holeWerte(Player p) {
+		try {
+			return new Werte(p.getPoLLeagueNumber(), p.getPoLTrophies(), p.getSTRTrophies(), p.getTrophies());
+		} catch (RuntimeException e) {
+			System.err.println("League-Trophy Liste: keine API-Daten für " + p.getTag() + ": " + e.getMessage());
+			return null;
+		}
+	}
+
+	/** Vergleich wie bisher: Liga absteigend, in Liga 7 Medaillen, sonst Trophäen. */
+	static int vergleiche(Werte w1, Werte w2) {
+		int league1 = w1.ligaOderNull();
+		int league2 = w2.ligaOderNull();
+		if (league1 != league2) {
+			return Integer.compare(league2, league1);
+		}
+		if (league1 == 7 && league2 == 7) {
+			return Integer.compare(w2.medaillenOderNull(), w1.medaillenOderNull());
+		}
+		return Integer.compare(w2.sortTrophaeen(), w1.sortTrophaeen());
+	}
+
+	/**
+	 * Sortiert mit einmal geholten Werten (landen in {@code werte}); Spieler ohne
+	 * API-Daten zählen wie Spieler ohne Liga und Trophäen (ans Ende), statt die
+	 * ganze Liste zu kippen.
+	 */
+	static <T> ArrayList<T> sortiere(List<T> spieler, java.util.function.Function<T, Werte> abruf,
+			Map<T, Werte> werte) {
+		for (T s : spieler) {
+			Werte w = null;
+			try {
+				w = abruf.apply(s);
+			} catch (RuntimeException e) {
+				System.err.println("League-Trophy Liste: Werte nicht lesbar: " + e.getMessage());
+			}
+			werte.put(s, w != null ? w : OHNE_API);
+		}
+		ArrayList<T> sortiert = new ArrayList<>(spieler);
+		sortiert.sort((a, b) -> vergleiche(werte.get(a), werte.get(b)));
+		return sortiert;
+	}
+
 	public static ArrayList<Player> sortPlayers(ArrayList<Player> players) {
-		List<Player> sortedList = players.stream().sorted((Player p1, Player p2) -> {
-			Integer leagueNumber1 = p1.getPoLLeagueNumber();
-			Integer leagueNumber2 = p2.getPoLLeagueNumber();
-			int league1 = leagueNumber1 != null ? leagueNumber1 : 0;
-			int league2 = leagueNumber2 != null ? leagueNumber2 : 0;
-
-			// Primär: LeagueNumber absteigend
-			if (league1 != league2) {
-				return Integer.compare(league2, league1);
-			}
-
-			// In Liga 7: nur nach Medaillen sortieren
-			if (league1 == 7 && league2 == 7) {
-				Integer poLTrophies1 = p1.getPoLTrophies();
-				Integer poLTrophies2 = p2.getPoLTrophies();
-				int medals1 = poLTrophies1 != null ? poLTrophies1 : 0;
-				int medals2 = poLTrophies2 != null ? poLTrophies2 : 0;
-				return Integer.compare(medals2, medals1);
-			}
-
-			// Sonst: Trophäen (bei 10.000 STR-Trophäen)
-			Integer strTrophies1 = p1.getSTRTrophies();
-			Integer strTrophies2 = p2.getSTRTrophies();
-			Integer trophies1Obj = p1.getTrophies();
-			Integer trophies2Obj = p2.getTrophies();
-			int trophies1 = (trophies1Obj != null && trophies1Obj == 10000)
-					? (strTrophies1 != null ? strTrophies1 : 0)
-					: (trophies1Obj != null ? trophies1Obj : 0);
-			int trophies2 = (trophies2Obj != null && trophies2Obj == 10000)
-					? (strTrophies2 != null ? strTrophies2 : 0)
-					: (trophies2Obj != null ? trophies2Obj : 0);
-
-			return Integer.compare(trophies2, trophies1);
-		}).collect(Collectors.toList());
-
-		return new ArrayList<>(sortedList);
+		return sortiere(players, leaguetrophylist::holeWerte, new java.util.IdentityHashMap<>());
 	}
 
 	public static void saveNewList() {
@@ -498,7 +537,13 @@ public class leaguetrophylist extends ListenerAdapter {
 				}
 			}
 
-			allplayers = sortPlayers(allplayers);
+			Map<Player, Werte> werte = new java.util.IdentityHashMap<>();
+			allplayers = sortiere(allplayers, leaguetrophylist::holeWerte, werte);
+			if (!allplayers.isEmpty() && werte.values().stream().allMatch(w -> w == OHNE_API)) {
+				// API ganz weg (Wartung): keine Liste voller Nullen speichern
+				System.err.println("League-Trophy Liste nicht erstellt: keine API-Daten für irgendeinen Spieler.");
+				return;
+			}
 
 			HashMap<String, Integer> clantagtomembercount = new HashMap<>();
 
@@ -520,31 +565,31 @@ public class leaguetrophylist extends ListenerAdapter {
 				String clantag = p.getClanDB().getTag();
 
 				if (null == p.getRole()) {
-					playerstringssorted.add(formatPlayerLine(p));
+					playerstringssorted.add(formatPlayerLine(p, werte.get(p)));
 				} else
 					switch (p.getRole()) {
 						case ADMIN -> {
 							ArrayList<String> adminstrings = clantagtoadminstrings.getOrDefault(clantag,
 									new ArrayList<>());
-							adminstrings.add(formatPlayerLine(p));
+							adminstrings.add(formatPlayerLine(p, werte.get(p)));
 							clantagtoadminstrings.put(clantag, adminstrings);
 							clantagtomembercount.put(clantag, clantagtomembercount.getOrDefault(clantag, 0) + 1);
 						}
 						case LEADER -> {
 							ArrayList<String> leaderstrings = clantagtoleaderstrings.getOrDefault(clantag,
 									new ArrayList<>());
-							leaderstrings.add(formatPlayerLine(p));
+							leaderstrings.add(formatPlayerLine(p, werte.get(p)));
 							clantagtoleaderstrings.put(clantag, leaderstrings);
 							clantagtomembercount.put(clantag, clantagtomembercount.getOrDefault(clantag, 0) + 1);
 						}
 						case COLEADER -> {
 							ArrayList<String> coleaderstrings = clantagtocoleaderstrings.getOrDefault(clantag,
 									new ArrayList<>());
-							coleaderstrings.add(formatPlayerLine(p));
+							coleaderstrings.add(formatPlayerLine(p, werte.get(p)));
 							clantagtocoleaderstrings.put(clantag, coleaderstrings);
 							clantagtomembercount.put(clantag, clantagtomembercount.getOrDefault(clantag, 0) + 1);
 						}
-						default -> playerstringssorted.add(formatPlayerLine(p));
+						default -> playerstringssorted.add(formatPlayerLine(p, werte.get(p)));
 					}
 			}
 
