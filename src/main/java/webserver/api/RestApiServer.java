@@ -61,7 +61,7 @@ public class RestApiServer {
 
 		if (this.apiToken == null || this.apiToken.isEmpty()) {
 			System.err.println(
-					"WARNING: LOSTCRMANAGER_API_SECRET is not set. API endpoints will be accessible without authentication.");
+					"WARNUNG: REST_API_TOKEN ist nicht gesetzt. Die REST-API weist deshalb jede Anfrage ab (401).");
 		}
 	}
 
@@ -326,26 +326,8 @@ public class RestApiServer {
 	}
 
 	private boolean validateApiToken(HttpExchange exchange) {
-		if (apiToken == null || apiToken.isEmpty()) {
-			return true;
-		}
-
-		String authHeader = exchange.getRequestHeaders().getFirst("Authorization");
-		if (authHeader != null) {
-			if (authHeader.startsWith("Bearer ")) {
-				String token = authHeader.substring(7);
-				return apiToken.equals(token);
-			} else {
-				return apiToken.equals(authHeader);
-			}
-		}
-
-		String apiTokenHeader = exchange.getRequestHeaders().getFirst("X-API-Token");
-		if (apiTokenHeader != null) {
-			return apiToken.equals(apiTokenHeader);
-		}
-
-		return false;
+		return util.ApiToken.erlaubt(apiToken, exchange.getRequestHeaders().getFirst("Authorization"),
+				exchange.getRequestHeaders().getFirst("X-API-Token"));
 	}
 
 	private void sendResponse(HttpExchange exchange, int statusCode, String response) throws IOException {

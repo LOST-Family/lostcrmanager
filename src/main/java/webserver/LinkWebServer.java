@@ -23,7 +23,6 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -75,7 +74,7 @@ public class LinkWebServer {
 			System.out.println("[LinkAPI] Target port: " + port);
 
 			if (apiSecret == null || apiSecret.isEmpty()) {
-				System.out.println("[LinkAPI] Warning: LOSTCRMANAGER_API_SECRET not set. API authentication disabled.");
+				System.out.println("[LinkAPI] WARNUNG: LOSTCRMANAGER_API_SECRET nicht gesetzt. Die Link-API weist deshalb jede Anfrage ab (401).");
 			} else {
 				System.out.println("[LinkAPI] API authentication: enabled");
 			}
@@ -223,22 +222,12 @@ public class LinkWebServer {
 	 * Validate Bearer token from Authorization header
 	 */
 	private static boolean validateAuth(HttpExchange exchange) {
-		if (apiSecret == null || apiSecret.isEmpty()) {
-			return true; // No auth required if secret not set
-		}
-
-		List<String> authHeaders = exchange.getRequestHeaders().get("Authorization");
-		if (authHeaders == null || authHeaders.isEmpty()) {
+		// Nur "Authorization: Bearer <token>"; ohne gesetztes Geheimnis wird abgewiesen.
+		String header = exchange.getRequestHeaders().getFirst("Authorization");
+		if (header == null || !header.startsWith("Bearer ")) {
 			return false;
 		}
-
-		String authHeader = authHeaders.get(0);
-		if (!authHeader.startsWith("Bearer ")) {
-			return false;
-		}
-
-		String token = authHeader.substring(7);
-		return apiSecret.equals(token);
+		return util.ApiToken.erlaubt(apiSecret, header, null);
 	}
 
 	/**

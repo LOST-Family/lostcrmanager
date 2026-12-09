@@ -991,21 +991,8 @@ public class ManagementApiHandler implements HttpHandler {
 	}
 
 	private boolean validateApiToken(HttpExchange exchange) {
-		if (apiToken == null || apiToken.isEmpty()) {
-			return true;
-		}
-		String authHeader = exchange.getRequestHeaders().getFirst("Authorization");
-		if (authHeader != null) {
-			if (authHeader.startsWith("Bearer ")) {
-				return apiToken.equals(authHeader.substring(7));
-			}
-			return apiToken.equals(authHeader);
-		}
-		String apiTokenHeader = exchange.getRequestHeaders().getFirst("X-API-Token");
-		if (apiTokenHeader != null) {
-			return apiToken.equals(apiTokenHeader);
-		}
-		return false;
+		return util.ApiToken.erlaubt(apiToken, exchange.getRequestHeaders().getFirst("Authorization"),
+				exchange.getRequestHeaders().getFirst("X-API-Token"));
 	}
 
 	private void sendResponse(HttpExchange exchange, int statusCode, String response) throws IOException {
