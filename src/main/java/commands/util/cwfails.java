@@ -84,7 +84,16 @@ public class cwfails extends ListenerAdapter {
 			}
 		}
 
-		int threshold = thresholdOption.getAsInt();
+		// threshold ist eine Text-Option: getAsInt wirft bei „abc“ eine NumberFormatException,
+		// nach deferReply hiess das ewiges „denkt nach“.
+		int threshold;
+		try {
+			threshold = thresholdOption.getAsInt();
+		} catch (NumberFormatException e) {
+			event.getHook().editOriginalEmbeds(MessageUtil.buildEmbed(title,
+					"Der threshold Parameter muss eine gültige Zahl sein.", MessageUtil.EmbedType.ERROR)).queue();
+			return;
+		}
 
 		Integer minThreshold = null;
 		if (minThresholdOption != null) {

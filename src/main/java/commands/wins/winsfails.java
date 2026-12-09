@@ -88,11 +88,19 @@ public class winsfails extends ListenerAdapter {
 			return;
 		}
 
-		int threshold = thresholdOption.getAsInt();
-
+		// threshold/min_threshold sind Text-Optionen: getAsInt wirft bei „abc“ eine
+		// NumberFormatException, nach deferReply hiess das ewiges „denkt nach“.
+		int threshold;
 		Integer minThreshold = null;
-		if (minThresholdOption != null) {
-			minThreshold = minThresholdOption.getAsInt();
+		try {
+			threshold = thresholdOption.getAsInt();
+			if (minThresholdOption != null) {
+				minThreshold = minThresholdOption.getAsInt();
+			}
+		} catch (NumberFormatException e) {
+			event.getHook().editOriginalEmbeds(MessageUtil.buildEmbed(title,
+					"threshold und min_threshold müssen gültige Zahlen sein.", MessageUtil.EmbedType.ERROR)).queue();
+			return;
 		}
 
 		boolean excludeLeaders = false;
