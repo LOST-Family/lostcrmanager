@@ -29,6 +29,7 @@ import net.dv8tion.jda.api.interactions.commands.Command;
 import net.dv8tion.jda.api.interactions.commands.OptionMapping;
 import net.dv8tion.jda.api.interactions.components.buttons.Button;
 import net.dv8tion.jda.api.utils.FileUpload;
+import util.Hintergrund;
 import util.MessageUtil;
 
 public class listmembers extends ListenerAdapter {
@@ -67,9 +68,9 @@ public class listmembers extends ListenerAdapter {
 		}
 
 		if (isAllMarked) {
-			new Thread(() -> {
+			Hintergrund.starte(event.getHook(), () -> {
 				handleAllMarkedOption(event.getHook(), title_final);
-			}).start();
+			});
 			return;
 		}
 
@@ -78,15 +79,15 @@ public class listmembers extends ListenerAdapter {
 
 		// Handle "noclan" option specially
 		if (clantag.equals("noclan")) {
-			new Thread(() -> {
+			Hintergrund.starte(event.getHook(), () -> {
 				handleNoClanOptionGeneric(event.getHook(), finalTitle, isMarkedOnly);
-			}).start();
+			});
 			return;
 		}
 
 		Clan c = new Clan(clantag);
 
-		new Thread(() -> {
+		Hintergrund.starte(event.getHook(), () -> {
 			ArrayList<Player> playerlist = c.getPlayersDB();
 			if (isMarkedOnly) {
 				playerlist.removeIf(p -> !p.isMarked());
@@ -203,7 +204,7 @@ public class listmembers extends ListenerAdapter {
 
 			event.getHook().editOriginalEmbeds(MessageUtil.buildEmbed(finalTitle, desc, MessageUtil.EmbedType.INFO,
 					"Zuletzt aktualisiert am " + formatiert)).setActionRow(refreshButton).queue();
-		}).start();
+		});
 
 	}
 
@@ -238,9 +239,9 @@ public class listmembers extends ListenerAdapter {
 				: (markedOnly ? clantag_raw.substring(0, clantag_raw.length() - "_marked".length()) : clantag_raw);
 
 		if (isAllMarked) {
-			new Thread(() -> {
+			Hintergrund.starte(event.getHook(), () -> {
 				handleAllMarkedOption(event.getHook(), "Markierte Spieler");
-			}).start();
+			});
 			return;
 		}
 
@@ -248,15 +249,15 @@ public class listmembers extends ListenerAdapter {
 
 		// Handle "noclan" option specially
 		if (clantag.equals("noclan")) {
-			new Thread(() -> {
+			Hintergrund.starte(event.getHook(), () -> {
 				handleNoClanOptionGeneric(event.getHook(), title, markedOnly);
-			}).start();
+			});
 			return;
 		}
 
 		Clan c = new Clan(clantag);
 
-		new Thread(() -> {
+		Hintergrund.starte(event.getHook(), () -> {
 			ArrayList<Player> playerlist = c.getPlayersDB();
 			if (markedOnly) {
 				playerlist.removeIf(p -> !p.isMarked());
@@ -378,7 +379,7 @@ public class listmembers extends ListenerAdapter {
 
 			event.getHook().editOriginalEmbeds(MessageUtil.buildEmbed(title, desc, MessageUtil.EmbedType.INFO,
 					"Zuletzt aktualisiert am " + formatiert)).setActionRow(refreshButton).queue();
-		}).start();
+		});
 	}
 
 	private void handleAllMarkedOption(net.dv8tion.jda.api.interactions.InteractionHook hook, String title) {

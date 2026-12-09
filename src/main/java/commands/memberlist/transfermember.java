@@ -19,6 +19,7 @@ import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEve
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import net.dv8tion.jda.api.interactions.commands.Command;
 import net.dv8tion.jda.api.interactions.commands.OptionMapping;
+import util.Hintergrund;
 import util.MessageUtil;
 
 public class transfermember extends ListenerAdapter {
@@ -44,7 +45,7 @@ public class transfermember extends ListenerAdapter {
 		String playertag = playeroption.getAsString();
 		String newclantag = clanoption.getAsString();
 
-		new Thread(() -> {
+		Hintergrund.starte(event.getHook(), () -> {
 			Clan newclan = new Clan(newclantag);
 
 			if (!newclan.ExistsDB()) {
@@ -191,7 +192,7 @@ public class transfermember extends ListenerAdapter {
 
 			event.getHook().editOriginalEmbeds(MessageUtil.buildEmbed(title, desc, MessageUtil.EmbedType.SUCCESS))
 					.queue();
-		}).start();
+		});
 
 	}
 

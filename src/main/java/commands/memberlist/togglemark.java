@@ -19,6 +19,7 @@ import net.dv8tion.jda.api.interactions.components.ActionRow;
 import net.dv8tion.jda.api.interactions.modals.Modal;
 import net.dv8tion.jda.api.interactions.components.text.TextInput;
 import net.dv8tion.jda.api.interactions.components.text.TextInputStyle;
+import util.Hintergrund;
 import util.MessageUtil;
 
 public class togglemark extends ListenerAdapter {
@@ -91,11 +92,11 @@ public class togglemark extends ListenerAdapter {
 		// If player is already marked, unmark and clear note
 		if (player.isMarked()) {
 			event.deferReply().queue();
-			new Thread(() -> {
+			Hintergrund.starte(event.getHook(), () -> {
 				DBUtil.executeUpdate("UPDATE clan_members SET marked = FALSE, note = NULL WHERE player_tag = ?", playertag);
 				String desc = "Der Spieler " + player.getInfoStringDB() + " ist nun nicht mehr markiert.";
 				event.getHook().editOriginalEmbeds(MessageUtil.buildEmbed(title, desc, MessageUtil.EmbedType.SUCCESS)).queue();
-			}).start();
+			});
 		} else {
 			// If player is not marked, show modal to add note
 			String currentNote = player.getNote();
@@ -129,7 +130,7 @@ public class togglemark extends ListenerAdapter {
 			var noteOpt = event.getValue("note");
 			String note = noteOpt != null ? noteOpt.getAsString() : null;
 
-			new Thread(() -> {
+			Hintergrund.starte(event.getHook(), () -> {
 				Player player = new Player(playertag);
 
 				// Update mark and note
@@ -145,7 +146,7 @@ public class togglemark extends ListenerAdapter {
 				}
 
 				event.getHook().editOriginalEmbeds(MessageUtil.buildEmbed(title, desc, MessageUtil.EmbedType.SUCCESS)).queue();
-			}).start();
+			});
 		}
 	}
 

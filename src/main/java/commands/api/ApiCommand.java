@@ -19,6 +19,7 @@ import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import net.dv8tion.jda.api.interactions.commands.OptionMapping;
 import net.dv8tion.jda.api.utils.FileUpload;
 import org.json.JSONObject;
+import util.Hintergrund;
 import util.MessageUtil;
 
 @SuppressWarnings("null")
@@ -70,7 +71,7 @@ public class ApiCommand extends ListenerAdapter {
 
         event.deferReply().queue();
 
-        new Thread(() -> {
+        Hintergrund.starte(event.getHook(), () -> {
             ApiResponse response = APIUtil.raw(endpoint.method(), finalPath, finalQuery, finalBody);
 
             int status = response.status();
@@ -92,6 +93,6 @@ public class ApiCommand extends ListenerAdapter {
             event.getHook().editOriginalAttachments(FileUpload.fromData(is, filename))
                 .setEmbeds(MessageUtil.buildEmbed("API", desc, embedType))
                 .queue();
-        }).start();
+        });
     }
 }

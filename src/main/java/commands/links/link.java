@@ -9,6 +9,7 @@ import datawrapper.User;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import net.dv8tion.jda.api.interactions.commands.OptionMapping;
+import util.Hintergrund;
 import util.MessageUtil;
 
 public class link extends ListenerAdapter {
@@ -66,7 +67,7 @@ public class link extends ListenerAdapter {
 
 		final String finalTag = tag;
 		final String finalUserid = userid;
-		new Thread(() -> {
+		Hintergrund.starte(event.getHook(), () -> {
 			Player p = new Player(finalTag);
 
 			if (p.AccExists()) {
@@ -107,7 +108,7 @@ public class link extends ListenerAdapter {
 				event.getHook().editOriginalEmbeds(MessageUtil.buildEmbed(title, desc, MessageUtil.EmbedType.ERROR))
 						.queue();
 			}
-		}).start();
+		});
 
 	}
 

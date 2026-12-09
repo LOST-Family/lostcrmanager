@@ -21,6 +21,7 @@ import net.dv8tion.jda.api.interactions.InteractionHook;
 import net.dv8tion.jda.api.interactions.commands.Command;
 import net.dv8tion.jda.api.interactions.commands.OptionMapping;
 import net.dv8tion.jda.api.interactions.components.buttons.Button;
+import util.Hintergrund;
 import util.MessageUtil;
 
 public class memberstatus extends ListenerAdapter {
@@ -76,7 +77,7 @@ public class memberstatus extends ListenerAdapter {
 		}
 
 		final boolean excludeLeadersFinal = excludeLeaders;
-		new Thread(() -> sendMemberStatus(event.getHook(), c, clantag, excludeLeadersFinal, title)).start();
+		Hintergrund.starte(event.getHook(), () -> sendMemberStatus(event.getHook(), c, clantag, excludeLeadersFinal, title));
 
 	}
 
@@ -147,7 +148,7 @@ public class memberstatus extends ListenerAdapter {
 		}
 
 		final boolean excludeLeadersFinal = excludeLeaders;
-		new Thread(() -> sendMemberStatus(event.getHook(), c, clantag, excludeLeadersFinal, title)).start();
+		Hintergrund.starte(event.getHook(), () -> sendMemberStatus(event.getHook(), c, clantag, excludeLeadersFinal, title));
 	}
 
 	/**

@@ -20,6 +20,7 @@ import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEve
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import net.dv8tion.jda.api.interactions.commands.Command;
 import net.dv8tion.jda.api.interactions.commands.OptionMapping;
+import util.Hintergrund;
 import util.MessageUtil;
 
 public class signofflist extends ListenerAdapter {
@@ -32,7 +33,7 @@ public class signofflist extends ListenerAdapter {
             return;
         event.deferReply().queue();
 
-        new Thread(() -> {
+        Hintergrund.starte(event.getHook(), "SignofflistCommand-" + event.getUser().getId(), () -> {
             String title = "Abmeldungsliste";
 
             OptionMapping monthOption = event.getOption("month");
@@ -88,7 +89,7 @@ public class signofflist extends ListenerAdapter {
 
             generateAndSendList(event.getHook(), year, month, showReasons, false);
 
-        }, "SignofflistCommand-" + event.getUser().getId()).start();
+        });
     }
 
     private void generateAndSendList(net.dv8tion.jda.api.interactions.InteractionHook hook, int year, int month,
@@ -203,7 +204,7 @@ public class signofflist extends ListenerAdapter {
 
         event.deferEdit().queue();
 
-        new Thread(() -> {
+        Hintergrund.starte(event.getHook(), "SignofflistRefresh-" + event.getUser().getId(), () -> {
             String[] parts = id.split("_");
             int year = Integer.parseInt(parts[2]);
             int month = Integer.parseInt(parts[3]);
@@ -221,7 +222,7 @@ public class signofflist extends ListenerAdapter {
 
             generateAndSendList(event.getHook(), year, month, requestedShowReasons, true);
 
-        }, "SignofflistRefresh-" + event.getUser().getId()).start();
+        });
     }
 
     @SuppressWarnings("null")

@@ -25,6 +25,7 @@ import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import net.dv8tion.jda.api.interactions.commands.Command;
 import net.dv8tion.jda.api.interactions.commands.OptionMapping;
 import net.dv8tion.jda.api.interactions.components.buttons.Button;
+import util.Hintergrund;
 import util.MessageUtil;
 
 public class kpmember extends ListenerAdapter {
@@ -58,7 +59,7 @@ public class kpmember extends ListenerAdapter {
 			playerlist.add(playerOptionStr);
 		}
 
-		new Thread(() -> {
+		Hintergrund.starte(event.getHook(), () -> {
 			boolean firstTime = true;
 			for (String playertag : playerlist) {
 				Player p = new Player(playertag);
@@ -178,7 +179,7 @@ public class kpmember extends ListenerAdapter {
 						"Zuletzt aktualisiert am " + formatiert)).setActionRow(refreshButton).queue();
 			}
 			}
-		}).start();
+		});
 
 	}
 
@@ -215,7 +216,7 @@ public class kpmember extends ListenerAdapter {
 				.editOriginalEmbeds(MessageUtil.buildEmbed(title, "Wird geladen...", MessageUtil.EmbedType.LOADING))
 				.queue();
 
-		new Thread(() -> {
+		Hintergrund.starte(event.getHook(), () -> {
 
 				Player p = new Player(playertag);
 				Clan c = p.getClanDB();
@@ -311,7 +312,7 @@ public class kpmember extends ListenerAdapter {
 				event.getHook().editOriginalEmbeds(MessageUtil.buildEmbed(title, desc, MessageUtil.EmbedType.INFO,
 						"Zuletzt aktualisiert am " + formatiert)).setActionRow(refreshButton).queue();
 
-		}).start();
+		});
 	}
 
 	/** Name des Erstellers; „Unbekannt“, wenn er den Server verlassen hat (sonst stirbt der Thread und die Antwort hängt). */

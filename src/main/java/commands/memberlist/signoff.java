@@ -18,6 +18,7 @@ import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEve
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import net.dv8tion.jda.api.interactions.commands.Command;
 import net.dv8tion.jda.api.interactions.commands.OptionMapping;
+import util.Hintergrund;
 import util.MessageUtil;
 
 public class signoff extends ListenerAdapter {
@@ -28,7 +29,7 @@ public class signoff extends ListenerAdapter {
             return;
         event.deferReply().queue();
 
-        new Thread(() -> {
+        Hintergrund.starte(event.getHook(), "SignoffCommand-" + event.getUser().getId(), () -> {
             String title = "Abmeldung";
 
             OptionMapping playerOption = event.getOption("player");
@@ -209,7 +210,7 @@ public class signoff extends ListenerAdapter {
                 }
             }
 
-        }, "SignoffCommand-" + event.getUser().getId()).start();
+        });
     }
 
     @SuppressWarnings("null")

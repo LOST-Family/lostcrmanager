@@ -21,6 +21,7 @@ import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import net.dv8tion.jda.api.interactions.commands.Command;
 import net.dv8tion.jda.api.interactions.commands.OptionMapping;
 import net.dv8tion.jda.api.interactions.components.buttons.Button;
+import util.Hintergrund;
 import util.MessageUtil;
 
 @SuppressWarnings("null") public class playerinfo extends ListenerAdapter {
@@ -167,7 +168,7 @@ import util.MessageUtil;
 
 		final boolean getApiFileFinal = getApiFile;
 		
-		new Thread(() -> {
+		Hintergrund.starte(event.getHook(), () -> {
 			String userid = null;
 			String playertag = null;
 			ArrayList<Player> linkedaccs = new ArrayList<>();
@@ -275,7 +276,7 @@ import util.MessageUtil;
 			event.getHook().editOriginalEmbeds(MessageUtil.buildEmbed(title, desc, MessageUtil.EmbedType.INFO))
 					.setActionRow(bellButton)
 					.queue();
-		}).start();
+		});
 
 	}
 

@@ -14,6 +14,7 @@ import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEve
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import net.dv8tion.jda.api.interactions.commands.Command;
 import net.dv8tion.jda.api.interactions.commands.OptionMapping;
+import util.Hintergrund;
 import util.MessageUtil;
 
 public class relink extends ListenerAdapter {
@@ -24,7 +25,7 @@ public class relink extends ListenerAdapter {
             return;
         event.deferReply().queue();
 
-        new Thread(() -> {
+        Hintergrund.starte(event.getHook(), "RelinkCommand-" + event.getUser().getId(), () -> {
             String title = "User-Link";
 
             User userexecuted = new User(event.getUser().getId());
@@ -104,7 +105,7 @@ public class relink extends ListenerAdapter {
                 event.getHook().editOriginalEmbeds(MessageUtil.buildEmbed(title, desc, MessageUtil.EmbedType.ERROR))
                         .queue();
             }
-        }, "RelinkCommand-" + event.getUser().getId()).start();
+        });
 
     }
 

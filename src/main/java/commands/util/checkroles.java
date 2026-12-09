@@ -23,6 +23,7 @@ import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import net.dv8tion.jda.api.interactions.commands.Command;
 import net.dv8tion.jda.api.interactions.commands.OptionMapping;
 import net.dv8tion.jda.api.interactions.components.buttons.Button;
+import util.Hintergrund;
 import util.MessageUtil;
 
 public class checkroles extends ListenerAdapter {
@@ -33,7 +34,7 @@ public class checkroles extends ListenerAdapter {
 			return;
 		event.deferReply().queue();
 
-		new Thread(() -> {
+		Hintergrund.starte(event.getHook(), "CheckRolesCommand-" + event.getUser().getId(), () -> {
 			String title = "Rollen-Check";
 
 			// Check permissions - must be at least co-leader
@@ -81,7 +82,7 @@ public class checkroles extends ListenerAdapter {
 
 			performRoleCheck(event.getHook(), event.getGuild(), title, clantag, ignoreHiddenColeaders);
 
-		}, "CheckRolesCommand-" + event.getUser().getId()).start();
+		});
 	}
 
 	@SuppressWarnings("null")
@@ -137,9 +138,9 @@ public class checkroles extends ListenerAdapter {
 				.queue();
 
 		final boolean ignoreHiddenColeadersFinal = ignoreHiddenColeaders;
-		new Thread(() -> {
+		Hintergrund.starte(event.getHook(), "CheckRolesRefresh-" + event.getUser().getId(), () -> {
 			performRoleCheck(event.getHook(), event.getGuild(), title, clantag, ignoreHiddenColeadersFinal);
-		}, "CheckRolesRefresh-" + event.getUser().getId()).start();
+		});
 	}
 
 	@SuppressWarnings({ "null", "unused" })

@@ -20,6 +20,7 @@ import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEve
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import net.dv8tion.jda.api.interactions.commands.Command;
 import net.dv8tion.jda.api.interactions.commands.OptionMapping;
+import util.Hintergrund;
 import util.MessageUtil;
 
 public class addmember extends ListenerAdapter {
@@ -89,7 +90,7 @@ public class addmember extends ListenerAdapter {
 			return;
 		}
 
-		new Thread(() -> {
+		Hintergrund.starte(event.getHook(), () -> {
 			Player p = new Player(playertag);
 			Clan c = new Clan(clantag);
 
@@ -165,7 +166,7 @@ public class addmember extends ListenerAdapter {
 
 			event.getHook().editOriginalEmbeds(MessageUtil.buildEmbed(title, desc, MessageUtil.EmbedType.SUCCESS))
 					.queue();
-		}).start();
+		});
 
 	}
 

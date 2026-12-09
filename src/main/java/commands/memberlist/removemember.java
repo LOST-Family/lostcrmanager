@@ -19,6 +19,7 @@ import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEve
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import net.dv8tion.jda.api.interactions.commands.Command;
 import net.dv8tion.jda.api.interactions.commands.OptionMapping;
+import util.Hintergrund;
 import util.MessageUtil;
 
 public class removemember extends ListenerAdapter {
@@ -53,7 +54,7 @@ public class removemember extends ListenerAdapter {
 			playerlist.add(playeroptionStr);
 		}
 
-		new Thread(() -> {
+		Hintergrund.starte(event.getHook(), () -> {
 			boolean firstTime = true;
 			for (String playertag : playerlist) {
 				Player player = new Player(playertag);
@@ -213,7 +214,7 @@ public class removemember extends ListenerAdapter {
 							.queue();
 				}
 			} // close for loop
-		}).start();
+		});
 
 	}
 

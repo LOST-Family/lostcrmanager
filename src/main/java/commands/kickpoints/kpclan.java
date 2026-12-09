@@ -24,6 +24,7 @@ import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import net.dv8tion.jda.api.interactions.commands.Command;
 import net.dv8tion.jda.api.interactions.commands.OptionMapping;
 import net.dv8tion.jda.api.interactions.components.buttons.Button;
+import util.Hintergrund;
 import util.MessageUtil;
 
 public class kpclan extends ListenerAdapter {
@@ -54,7 +55,7 @@ public class kpclan extends ListenerAdapter {
 			return;
 		}
 
-		new Thread(() -> {
+		Hintergrund.starte(event.getHook(), () -> {
 			String desc;
 			ArrayList<Player> playerlist = new ArrayList<>();
 
@@ -110,7 +111,7 @@ public class kpclan extends ListenerAdapter {
 							"Zuletzt aktualisiert am " + formatiert))
 					.setActionRow(Button.secondary("kpclan_" + clantag, "\u200B").withEmoji(Emoji.fromUnicode("🔁")))
 					.queue();
-		}).start();
+		});
 
 	}
 
@@ -168,7 +169,7 @@ public class kpclan extends ListenerAdapter {
 
 		HashMap<String, Integer> kpamounts = new HashMap<>();
 
-		new Thread(new Runnable() {
+		Hintergrund.starte(event.getHook(), new Runnable() {
 			String desc = descr;
 
 			@Override
@@ -204,7 +205,7 @@ public class kpclan extends ListenerAdapter {
 						MessageUtil.EmbedType.INFO, "Zuletzt aktualisiert am " + formatiert)).queue();
 
 			}
-		}).start();
+		});
 	}
 
 }

@@ -15,6 +15,7 @@ import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEve
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import net.dv8tion.jda.api.interactions.commands.Command;
 import net.dv8tion.jda.api.interactions.commands.OptionMapping;
+import util.Hintergrund;
 import util.MessageUtil;
 
 public class editmember extends ListenerAdapter {
@@ -39,7 +40,7 @@ public class editmember extends ListenerAdapter {
 		String playertag = playeroption.getAsString();
 		String role = roleoption.getAsString();
 
-		new Thread(() -> {
+		Hintergrund.starte(event.getHook(), () -> {
 			Player p = new Player(playertag);
 			Clan c = p.getClanDB();
 
@@ -138,7 +139,7 @@ public class editmember extends ListenerAdapter {
 				System.err.println(e.getMessage());
 			}
 			event.getHook().editOriginalEmbeds(MessageUtil.buildEmbed(title, desc, MessageUtil.EmbedType.SUCCESS)).queue();
-		}).start();
+		});
 
 	}
 

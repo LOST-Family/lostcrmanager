@@ -14,6 +14,7 @@ import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEve
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import net.dv8tion.jda.api.interactions.commands.Command;
 import net.dv8tion.jda.api.interactions.commands.OptionMapping;
+import util.Hintergrund;
 import util.MessageUtil;
 
 public class unlink extends ListenerAdapter {
@@ -58,7 +59,7 @@ public class unlink extends ListenerAdapter {
 			taglist.add(tagoption);
 		}
 
-		new Thread(() -> {
+		Hintergrund.starte(event.getHook(), () -> {
 			boolean firstTime = true;
 			for (String tag : taglist) {
 				Player p = new Player(tag);
@@ -105,7 +106,7 @@ public class unlink extends ListenerAdapter {
 					}
 				}
 			}
-		}).start();
+		});
 
 	}
 
