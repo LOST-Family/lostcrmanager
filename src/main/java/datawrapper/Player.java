@@ -165,6 +165,10 @@ public class Player {
 
 			HttpURLConnection connection = (HttpURLConnection) url.openConnection();
 			connection.setRequestMethod("GET");
+			// Ohne Zeitlimits wartet HttpURLConnection unbegrenzt – /link, /relink und die
+			// Link-API hingen dann, solange die API nicht antwortet.
+			connection.setConnectTimeout(10_000);
+			connection.setReadTimeout(15_000);
 			connection.setRequestProperty("Authorization", "Bearer " + APIUtil.apiKey());
 			connection.setRequestProperty("Accept", "application/json");
 

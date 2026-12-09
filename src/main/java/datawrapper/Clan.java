@@ -205,9 +205,11 @@ public class Clan {
 
 			String url = APIUtil.basisUrl() + "/clans/" + encodedTag + "/riverracelog?limit=1";
 
-			HttpClient client = HttpClient.newHttpClient();
+			// Gemeinsamer Client mit Timeouts: vorher ein eigener ohne jedes Zeitlimit –
+			// hing die API, wartete /cwfails ewig („denkt nach“).
+			HttpClient client = APIUtil.client();
 
-			HttpRequest request = HttpRequest.newBuilder().uri(URI.create(url))
+			HttpRequest request = HttpRequest.newBuilder().uri(URI.create(url)).timeout(APIUtil.anfrageTimeout())
 					.header("Authorization", "Bearer " + APIUtil.apiKey()).header("Accept", "application/json").GET()
 					.build();
 

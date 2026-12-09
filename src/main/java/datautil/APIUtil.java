@@ -99,6 +99,16 @@ public class APIUtil {
 			.build();
 	private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(15);
 
+	/** Der gemeinsame Client mit Timeouts, auch fuer Aufrufe ausserhalb dieser Klasse. */
+	public static HttpClient client() {
+		return CLIENT;
+	}
+
+	/** Zeitlimit je Anfrage (15 s). */
+	public static Duration anfrageTimeout() {
+		return REQUEST_TIMEOUT;
+	}
+
 	public static ApiResponse raw(String method, String path, Map<String, String> query, String jsonBody) {
 		StringBuilder urlBuilder = new StringBuilder(basisUrl());
 		urlBuilder.append(path);
