@@ -639,6 +639,7 @@ public class Bot extends ListenerAdapter {
 				}
 			}
 		} catch (final SQLException e) {
+			System.err.println("Reminder-Prüfung fehlgeschlagen: " + e.getMessage());
 		}
 	}
 
@@ -720,7 +721,8 @@ public class Bot extends ListenerAdapter {
 					}
 					String playerName = player.getNameDB();
 					// Only ping players with level >= MIN_LEVEL_FOR_PING
-					Integer expLevel = player.getExpLevelAPI();
+					// Ein API-Fehler bei einem Spieler kostet nur dessen Ping, nicht den Reminder
+					Integer expLevel = levelOderNull(player::getExpLevelAPI, player.getTag());
 					boolean canPing = expLevel != null && expLevel >= MIN_LEVEL_FOR_PING;
 
 					// Skip signed-off players (unless they opted in to pings)
@@ -785,8 +787,21 @@ public class Bot extends ListenerAdapter {
 					}
 				}
 			}
-		} catch (final org.json.JSONException e) {
-			System.err.println("Fehler beim Senden des Reminders für " + clantag + ": " + e.getMessage());
+		} catch (final RuntimeException e) {
+			// Vorher nur JSONException: eine ApiUnavailableException (ein Spieler, HTTP 500)
+			// beendete den Thread, der Reminder dieses Clans und alle danach faelligen fielen
+			// fuer den Tag aus (das 5-Minuten-Fenster kommt nicht wieder).
+			System.err.println("Fehler beim Senden des Reminders für " + clantag + ": " + e);
+		}
+	}
+
+	/** Level des Spielers oder null, wenn die API für ihn gerade nicht antwortet. */
+	static Integer levelOderNull(java.util.function.Supplier<Integer> abruf, String tag) {
+		try {
+			return abruf.get();
+		} catch (final RuntimeException e) {
+			System.err.println("Reminder: Level von " + tag + " nicht abrufbar, ohne Ping: " + e.getMessage());
+			return null;
 		}
 	}
 
