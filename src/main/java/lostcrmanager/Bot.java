@@ -516,8 +516,11 @@ public class Bot extends ListenerAdapter {
 										.getEffectiveName(),
 								id);
 					} catch (final InterruptedException | java.util.concurrent.ExecutionException e) {
-						if (e.getMessage().contains("Unknown Member")) {
-						}
+						// Unknown Member u. ä.: Name bleibt, wie er ist
+					} catch (final RuntimeException e) {
+						// Eine kaputte ID (kein Snowflake) warf hier NumberFormatException und
+						// beendete den Thread – die Spielernamen darunter wurden nie aktualisiert.
+						System.err.println("Name von Nutzer " + id + " nicht aktualisierbar: " + e.getMessage());
 					}
 				}
 
