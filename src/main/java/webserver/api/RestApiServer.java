@@ -236,6 +236,19 @@ public class RestApiServer {
 	}
 
 	/**
+	 * Ein einzelner API-Abruf, dessen Scheitern (Wartung, 404 eines gelöschten
+	 * Kontos, 429) nur diesen Wert kostet statt die ganze Antwort.
+	 */
+	static <T> T oderNull(java.util.function.Supplier<T> abruf) {
+		try {
+			return abruf.get();
+		} catch (RuntimeException e) {
+			System.err.println("API-Abruf gescheitert: " + e);
+			return null;
+		}
+	}
+
+	/**
 	 * Handler for GET /api/users/{userId}
 	 */
 	/** Discord-IDs sind Snowflakes: reine Ziffern, heute 17 bis 19 Stellen (mit Luft: 15 bis 20). */
@@ -561,7 +574,7 @@ public class RestApiServer {
 					for (Player p : linkedAccounts) {
 						// Only consider accounts that are actually in a clan (per DB)
 						if (p.getClanDB() != null) {
-							Integer level = p.getExpLevelAPI();
+							Integer level = oderNull(p::getExpLevelAPI);
 							if (level != null && level > maxLevel) {
 								maxLevel = level;
 								bestAccount = p;
@@ -573,7 +586,8 @@ public class RestApiServer {
 						Map<String, Object> entry = new HashMap<>();
 						entry.put("userId", userId);
 						entry.put("highestAccountTag", bestAccount.getTag());
-						entry.put("highestAccountName", bestAccount.getNameAPI());
+						String name = oderNull(bestAccount::getNameAPI);
+						entry.put("highestAccountName", name != null ? name : bestAccount.getNameDB());
 
 						resultList.add(entry);
 					}
