@@ -366,11 +366,8 @@ public class LinkWebServer {
 					return;
 				}
 
-				// Normalize tag (add # if missing)
-				if (!tag.startsWith("#")) {
-					tag = "#" + tag;
-				}
-				tag = tag.replaceAll("O", "0").toUpperCase(); // Replace O with 0 and uppercase
+				// Erst groß schreiben, dann O→0 (vorher andersherum: ein kleines „o“ blieb als „O“ stehen)
+				tag = util.SpielerTag.normalisiere(tag);
 
 				final String finalTag = tag;
 				final String finalUserId = userId;
@@ -625,10 +622,8 @@ public class LinkWebServer {
 					return;
 				}
 
-				if (!tag.startsWith("#")) {
-					tag = "#" + tag;
-				}
-				tag = tag.toUpperCase();
+				// Wie beim Verlinken normalisieren, sonst findet /api/remove einen Tag mit „O“ nie
+				tag = util.SpielerTag.normalisiere(tag);
 
 				final String finalTag = tag;
 				Player p = new Player(finalTag);
