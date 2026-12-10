@@ -873,8 +873,11 @@ public class Bot extends ListenerAdapter {
 	}
 
 	private static void checkAndSaveMonthlyWins() {
-		ZoneId zoneId = ZoneId.of("Europe/Berlin");
-		ZonedDateTime now = ZonedDateTime.now(zoneId);
+		checkAndSaveMonthlyWins(ZonedDateTime.now(ZoneId.of("Europe/Berlin")));
+	}
+
+	static void checkAndSaveMonthlyWins(ZonedDateTime now) {
+		ZoneId zoneId = now.getZone();
 		int dayOfMonth = now.getDayOfMonth();
 
 		// Delete data older than a year
@@ -882,34 +885,24 @@ public class Bot extends ListenerAdapter {
 
 		// Only save on the 1st day of the month (or 2nd day to be safe with timezones)
 		if (dayOfMonth == 1 || dayOfMonth == 2) {
-			// Check if we already saved this month
-			LocalDate today = now.toLocalDate();
-			LocalDate firstOfMonth = today.withDayOfMonth(1);
-
-			String sql = "SELECT COUNT(*) as cnt FROM player_wins WHERE recorded_at >= ? AND recorded_at < ?";
-			try (PreparedStatement pstmt = datautil.Connection.getConnection().prepareStatement(sql)) {
-				ZonedDateTime startOfDay = firstOfMonth.atStartOfDay(zoneId);
-				ZonedDateTime endOfDay = firstOfMonth.plusDays(2).atStartOfDay(zoneId);
-				pstmt.setObject(1, startOfDay.toOffsetDateTime());
-				pstmt.setObject(2, endOfDay.toOffsetDateTime());
-
-				try (ResultSet rs = pstmt.executeQuery()) {
-					if (rs.next()) {
-						int count = rs.getInt("cnt");
-						if (count > 0) {
-							System.out.println(
-									"Wins für diesen Monat bereits gespeichert (" + count + " Einträge). Überspringe.");
-							return;
-						}
-					}
-				}
-			} catch (final SQLException e) {
-				System.err.println("Fehler beim Prüfen der monatlichen Wins: " + e.getMessage());
+			// Je Spieler prüfen, nicht „gibt es schon irgendeinen Eintrag“: vorher reichte ein
+			// einziger Eintrag (Spieler zwischen Mitternacht und dem ersten stündlichen Lauf
+			// verlinkt oder per /wins/Website abgefragt), und der Monatsanfang aller anderen
+			// Spieler wurde nie gespeichert – ihre Monats-Wins standen den ganzen Monat auf 0.
+			LocalDate firstOfMonth = now.toLocalDate().withDayOfMonth(1);
+			ZonedDateTime startOfDay = firstOfMonth.atStartOfDay(zoneId);
+			ZonedDateTime endOfDay = firstOfMonth.plusDays(2).atStartOfDay(zoneId);
+			ArrayList<String> fehlend = datautil.DBUtil.getArrayListFromSQL(
+					"SELECT cr_tag FROM players p WHERE NOT EXISTS (SELECT 1 FROM player_wins w "
+							+ "WHERE w.player_tag = p.cr_tag AND w.recorded_at >= ? AND w.recorded_at < ?)",
+					String.class, startOfDay.toOffsetDateTime(), endOfDay.toOffsetDateTime());
+			if (fehlend.isEmpty()) {
+				System.out.println("Wins für diesen Monat bereits für alle Spieler gespeichert. Überspringe.");
+				return;
 			}
 
-			// Save wins for all players
-			System.out.println("Speichere Wins für alle Spieler zum Monatsanfang...");
-			wins.saveAllPlayerWins();
+			System.out.println("Speichere Wins zum Monatsanfang für " + fehlend.size() + " Spieler...");
+			wins.saveAllPlayerWins(fehlend);
 			System.out.println("Wins für alle Spieler gespeichert.");
 		}
 	}

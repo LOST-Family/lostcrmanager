@@ -689,8 +689,11 @@ public class wins extends ListenerAdapter {
 	// Static method to save wins for all linked players (called from scheduler)
 	public static void saveAllPlayerWins() {
 		String sql = "SELECT cr_tag FROM players";
-		ArrayList<String> playerTags = DBUtil.getArrayListFromSQL(sql, String.class);
+		saveAllPlayerWins(DBUtil.getArrayListFromSQL(sql, String.class));
+	}
 
+	/** Speichert die Wins der angegebenen Spieler, mit Pause gegen das Ratenlimit. */
+	public static void saveAllPlayerWins(List<String> playerTags) {
 		for (String tag : playerTags) {
 			try {
 				savePlayerWins(tag);
