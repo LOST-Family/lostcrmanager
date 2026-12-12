@@ -422,6 +422,7 @@ public class Bot extends ListenerAdapter {
 			startLoadingLists();
 			startReminders();
 			startMonthlyWinsSave();
+			startCwKickpunkte();
 		}
 	}
 
@@ -848,6 +849,16 @@ public class Bot extends ListenerAdapter {
 		} catch (final SQLException e) {
 			System.err.println("Fehler beim Aktualisieren von last_sent_date: " + e.getMessage());
 		}
+	}
+
+	/** Automatische CW-Kickpunkte LOST/LOST 2 (util.CwKickpunkte), stündlich. */
+	public static void startCwKickpunkte() {
+		util.CwKickpunkte.tabellenAnlegen();
+		Runnable task = () -> {
+			Thread thread = new Thread(util.CwKickpunkte::pruefe, "cw-kickpunkte");
+			thread.start();
+		};
+		scheduler.scheduleAtFixedRate(task, 2, 60, TimeUnit.MINUTES);
 	}
 
 	public static void startMonthlyWinsSave() {
