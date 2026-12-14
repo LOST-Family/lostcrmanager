@@ -29,7 +29,9 @@ class MonatsWinsTest {
 
 	@AfterEach
 	void stopp() {
-		api.close();
+		if (api != null) { // ohne Test-DB übersprungen, bevor die Attrappe stand
+			api.close();
+		}
 	}
 
 	private static void wins(String tag, String zeit, int wins) {
