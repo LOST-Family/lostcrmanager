@@ -166,25 +166,38 @@ public final class SeasonUmsortierung {
 			}
 		}
 
-		// Alle anderen der Reihe nach.
+		// Alle anderen der Reihe nach. Erst die Bestandsmitglieder von LOST und LOST 2 (Lenni 14.12.: aus LOST 2
+		// rutscht niemand auf die Warteliste, Auf-/Abstieg nur zwischen LOST und LOST 2), danach füllt die
+		// Warteliste nur, was frei bleibt. Älteste zählen wie normale Spieler (keine Rollenausnahme).
 		List<String> reihenfolge = new ArrayList<>();
 		for (ListenDatei.Eintrag e : liste) {
-			Mitglied m = db.get(e.tag());
-			if (m == null) {
-				if (!weg.contains(e.tag())) {
-					weg.add(e.tag());
+			if (db.get(e.tag()) == null && !weg.contains(e.tag())) {
+				weg.add(e.tag());
+			}
+		}
+		for (int durchgang = 0; durchgang < 2; durchgang++) {
+			for (ListenDatei.Eintrag e : liste) {
+				Mitglied m = db.get(e.tag());
+				if (m == null || soll.containsKey(e.tag()) || (durchgang == 0) == WARTELISTE.equals(m.clan())) {
+					continue;
 				}
-				continue;
+				String ziel;
+				if (belegt.get(LOST) < PLAETZE) {
+					ziel = LOST;
+				} else if (belegt.get(LOST2) < PLAETZE || LOST2.equals(m.clan())) {
+					ziel = LOST2; // Bestand von LOST 2 bleibt, auch wenn der Clan dadurch überfüllt wäre
+				} else {
+					ziel = WARTELISTE;
+				}
+				soll.put(e.tag(), ziel);
+				belegt.merge(ziel, 1, Integer::sum);
+				reihenfolge.add(e.tag());
 			}
-			if (soll.containsKey(e.tag())) {
-				continue;
-			}
-			String ziel = belegt.get(LOST) < PLAETZE ? LOST : belegt.get(LOST2) < PLAETZE ? LOST2 : WARTELISTE;
-			soll.put(e.tag(), ziel);
-			belegt.merge(ziel, 1, Integer::sum);
-			reihenfolge.add(e.tag());
 		}
 
+		// Anzeige und Wechsel in Listenreihenfolge, nicht in der Reihenfolge der beiden Durchgänge.
+		List<String> listenReihe = liste.stream().map(ListenDatei.Eintrag::tag).toList();
+		reihenfolge.sort(java.util.Comparator.comparingInt(listenReihe::indexOf));
 		List<Wechsel> wechsel = new ArrayList<>();
 		for (String tag : reihenfolge) {
 			Mitglied m = db.get(tag);
