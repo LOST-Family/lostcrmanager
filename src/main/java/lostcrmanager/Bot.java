@@ -58,6 +58,7 @@ import commands.util.checkroles;
 import commands.util.cwfails;
 import commands.util.leaguetrophylist;
 import commands.util.noranklistCommand;
+import commands.util.seasonsortierung;
 import commands.util.statslist;
 import commands.util.trackchannels;
 import commands.wins.wins;
@@ -160,7 +161,7 @@ public class Bot extends ListenerAdapter {
 						new leaguetrophylist(), new transfermember(), new togglemark(), new cwfails(),
 						new remindersadd(), new remindersremove(), new remindersinfo(), new wins(), new statslist(), new noranklistCommand(),
 						new checkroles(), new winsfails(), new relink(), new trackchannels(), new signoff(),
-						new signofflist(), new ApiCommand())
+						new signofflist(), new ApiCommand(), new seasonsortierung())
 				.build();
 	}
 
@@ -401,6 +402,11 @@ public class Bot extends ListenerAdapter {
 									.setAutoComplete(true))
 							.addOptions(new OptionData(OptionType.BOOLEAN, "showreasons",
 									"(Optional) Zeige Begründungen an.").setRequired(false)),
+					Commands.slash("seasonsortierung",
+							"Vorschau der Season-Umsortierung LOST/LOST 2 aus einer League-Trophy-Liste (ändert nichts).")
+							.addOptions(new OptionData(OptionType.STRING, "liste",
+									"(Optional) Die Liste; ohne = die neueste.").setAutoComplete(true)
+									.setRequired(false)),
 					ApiRegistry.buildSlashCommand())
 					.queue();
 		}
@@ -851,14 +857,37 @@ public class Bot extends ListenerAdapter {
 		}
 	}
 
-	/** Automatische CW-Kickpunkte LOST/LOST 2 (util.CwKickpunkte), stündlich. */
+	/**
+	 * Automatiken für LOST/LOST 2: CW-Kickpunkte (stündlich), Mitgliedsverlauf (alle 20 min, Grundlage
+	 * für „alle Kampftage im Clan“ und „ganzen Monat im Clan“), Monats-Wins (Monatsende 23:59:59 Berlin)
+	 * und Season-Umsortierung (Season-Wechsel alle 10 min prüfen).
+	 */
 	public static void startCwKickpunkte() {
+		util.Einstellungen.tabelleAnlegen();
 		util.CwKickpunkte.tabellenAnlegen();
+		util.Mitgliedsverlauf.tabellenAnlegen();
+		Runnable verlauf = () -> new Thread(() -> {
+			try {
+				util.Mitgliedsverlauf.pruefe(new File(leaguetrophylist.getRunningJarDirectory(), "CRManager_ListFiles"));
+			} catch (Throwable e) {
+				System.err.println("Mitgliedsverlauf: Prüfung gescheitert: " + e);
+			}
+		}, "mitgliedsverlauf").start();
+		scheduler.scheduleAtFixedRate(verlauf, 1, 20, TimeUnit.MINUTES);
 		Runnable task = () -> {
 			Thread thread = new Thread(util.CwKickpunkte::pruefe, "cw-kickpunkte");
 			thread.start();
 		};
 		scheduler.scheduleAtFixedRate(task, 2, 60, TimeUnit.MINUTES);
+		util.MonatsWins.starte();
+		Runnable season = () -> new Thread(() -> {
+			try {
+				util.SeasonUmsortierung.pruefe();
+			} catch (Throwable e) {
+				System.err.println("Season-Umsortierung: Prüfung gescheitert: " + e);
+			}
+		}, "season-umsortierung").start();
+		scheduler.scheduleAtFixedRate(season, 3, 10, TimeUnit.MINUTES);
 	}
 
 	public static void startMonthlyWinsSave() {
