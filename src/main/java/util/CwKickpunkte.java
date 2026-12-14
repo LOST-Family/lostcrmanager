@@ -4,6 +4,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.DayOfWeek;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -26,7 +27,6 @@ import datawrapper.KickpointReason;
 import datawrapper.MemberSignoff;
 import datawrapper.Player;
 import lostcrmanager.Bot;
-import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 
 /**
  * Automatische CW-Kickpunkte für LOST und LOST 2 (Wunsch Lenni, Freigabe Pixel 12.12.2026).
@@ -36,14 +36,18 @@ import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
  * - Schiff nach Kampftag 3 im Ziel → unter 1100 Punkten „… unter 1100 Punkte bei 3 gespielten Tagen“
  * - sonst (4 Tage) → unter 1500 Punkten „… unter 1500 Punkte bei 4 gespielten Tagen“
  * - Anführer und Vize (auch versteckte) nie, Abgemeldete werden übersprungen.
+ * - Nur wer alle vier Kampftage im Spiel-Clan war (Lenni 14.12.2026: „nicht erst am 3. Tag
+ *   beigetreten“). Das Beitrittsdatum kennt weder API noch Datenbank; der Bot führt es selbst
+ *   ({@link Mitgliedsverlauf}, Sichtung alle 20 min). Weiß er es nicht, vergibt er nichts.
  *
  * Ob das Schiff nach Tag 3 im Ziel war, steht nach Wochenende nicht mehr in der API
  * (riverracelog kennt nur die Summe). Deshalb merkt sich der Bot das während der Woche
  * (Tabelle cw_kp_wochen), sobald der Tagesabschluss von Kampftag 3 in currentriverrace steht.
  *
  * Solange cw_kp_einstellungen.scharf nicht 'true' ist, vergibt er nichts, sondern postet
- * nur, wer was bekommen hätte (Probelauf). Danach immer: Ping an Lenni und Liste aller,
- * die beim Maximum oder darüber liegen.
+ * nur, wer was bekommen hätte (Probelauf). Die Liste geht ohne Ping in den Kanal; Lenni wird
+ * nur noch gepingt, wenn jemand das Maximum erreicht hat und gekickt werden muss (Lenni
+ * 14.12.2026), und zwar mit genau dieser Information.
  */
 public final class CwKickpunkte {
 
@@ -58,6 +62,17 @@ public final class CwKickpunkte {
 	static final String GRUND_4 = "Flussrennen (Clankrieg / Cw) unter 1500 Punkte bei 4 gespielten Tagen";
 	/** Ältere Rennen (etwa beim ersten Start) werden nicht nachträglich ausgewertet. */
 	static final int HOECHSTENS_TAGE_ALT = 2;
+	/** Rennbeginn = Ende des Rennens (createdDate im riverracelog) minus vier Kampftage. */
+	static final Duration KAMPFTAGE = Duration.ofDays(4);
+	/**
+	 * Wer in der ersten Stunde von Kampftag 1 beitritt, hat noch alle Tage voll und zählt als dabei.
+	 * Geprüft wird bis einen halben Tag vor Rennende (danach wechseln manche schon für die nächste
+	 * Season, das soll keinen Kickpunkt verhindern).
+	 */
+	static final Duration NACHFRIST_BEGINN = Duration.ofHours(1);
+	static final Duration VOR_ENDE = Duration.ofHours(12);
+	/** Liegt die nächste Sichtung weiter weg, weiß der Bot nicht, wer dabei war. */
+	static final Duration LUECKE = Duration.ofHours(6);
 
 	private CwKickpunkte() {
 	}
@@ -162,13 +177,17 @@ public final class CwKickpunkte {
 		JSONObject rennen = items.getJSONObject(0);
 		String erstellt = rennen.getString("createdDate"); // 20261207T093304.000Z
 		LocalDate ende = LocalDate.parse(erstellt.substring(0, 8), java.time.format.DateTimeFormatter.BASIC_ISO_DATE);
+		Instant endeZeit = rennEnde(erstellt);
 		if (ende.isBefore(LocalDate.now(ZoneOffset.UTC).minusDays(HOECHSTENS_TAGE_ALT))) {
 			return;
 		}
-		String schon = DBUtil.getValueFromSQL(
-				"SELECT ausgewertet::text FROM cw_kp_wochen WHERE clan_tag = ? AND rennen_ende = ?", String.class, clan,
-				java.sql.Date.valueOf(ende));
-		if (schon != null) {
+		// DBUtil liest die Spalte unter dem zweiten Wort der Abfrage – „ausgewertet::text“ gab es nie,
+		// die Abfrage lieferte immer null (geschützt hat nur das bedingte INSERT weiter unten).
+		Boolean schon = DBUtil.getValueFromSQL(
+				"SELECT fertig FROM (SELECT ausgewertet IS NOT NULL AS fertig FROM cw_kp_wochen "
+						+ "WHERE clan_tag = ? AND rennen_ende = ?) x",
+				Boolean.class, clan, java.sql.Date.valueOf(ende));
+		if (Boolean.TRUE.equals(schon)) {
 			return;
 		}
 		JSONObject clanJson = null;
@@ -196,16 +215,31 @@ public final class CwKickpunkte {
 			return;
 		}
 		try {
-			auswerten(clan, clanJson, ende, ziel, scharf);
+			auswerten(clan, clanJson, ende, endeZeit, ziel, scharf);
 		} catch (RuntimeException e) {
 			// Schon als ausgewertet markiert: nicht stumm bleiben, sonst wartet Lenni vergeblich.
-			sende("<@" + PING + "> Die automatische CW-Auswertung für " + clan + " ist fehlgeschlagen. "
-					+ "Bitte diese Woche per /cwfails prüfen.");
+			Nachricht.sende(KANAL, "<@" + PING + "> Die automatische CW-Auswertung für " + clan
+					+ " ist fehlgeschlagen. Bitte diese Woche per /cwfails prüfen.", PING);
 			throw e;
 		}
 	}
 
-	private static void auswerten(String clan, JSONObject clanJson, LocalDate ende, Boolean ziel, boolean scharf) {
+	/** „20261214T094705.000Z“ → Instant. */
+	static Instant rennEnde(String createdDate) {
+		return java.time.ZonedDateTime
+				.parse(createdDate, java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss.SSSX"))
+				.toInstant();
+	}
+
+	/** War der Spieler alle Kampftage des Rennens, das zu endeZeit endete, im Spiel-Clan? */
+	static Mitgliedsverlauf.Status alleTageDabei(String clan, String tag, Instant endeZeit) {
+		Instant beginn = endeZeit.minus(KAMPFTAGE);
+		return Mitgliedsverlauf.durchgehend(Mitgliedsverlauf.SPIEL, clan, tag, beginn.plus(NACHFRIST_BEGINN),
+				endeZeit.minus(VOR_ENDE), LUECKE);
+	}
+
+	private static void auswerten(String clan, JSONObject clanJson, LocalDate ende, Instant endeZeit, Boolean ziel,
+			boolean scharf) {
 
 		Map<String, int[]> teilnahme = new HashMap<>(); // tag → {fame, decksUsed}
 		for (Object o : clanJson.getJSONArray("participants")) {
@@ -216,6 +250,8 @@ public final class CwKickpunkte {
 		Clan c = new Clan(clan);
 		List<Ergebnis> liste = new ArrayList<>();
 		List<String> abgemeldet = new ArrayList<>();
+		List<String> nichtAlleTage = new ArrayList<>();
+		List<String> unbekannt = new ArrayList<>();
 		for (Player p : c.getPlayersDB()) {
 			Player.RoleType rolle = p.getRole();
 			if (rolle == Player.RoleType.LEADER || rolle == Player.RoleType.COLEADER
@@ -228,13 +264,19 @@ public final class CwKickpunkte {
 			}
 			int[] t = teilnahme.get(p.getTag());
 			String grund = grundFuer(t, ziel);
-			if (grund != null) {
-				liste.add(new Ergebnis(p, grund, t == null ? null : t[0], t == null ? 0 : t[1]));
+			if (grund == null) {
+				continue;
+			}
+			// Erst wenn es einen Grund gäbe, nachsehen, ob der Spieler das ganze Rennen im Clan war.
+			switch (alleTageDabei(clan, p.getTag(), endeZeit)) {
+				case JA -> liste.add(new Ergebnis(p, grund, t == null ? null : t[0], t == null ? 0 : t[1]));
+				case NEIN -> nichtAlleTage.add(MessageUtil.unformat(p.getNameDB()));
+				case UNBEKANNT -> unbekannt.add(MessageUtil.unformat(p.getNameDB()));
 			}
 		}
 
 		StringBuilder sb = new StringBuilder();
-		sb.append("<@").append(PING).append("> **CW-Kickpunkte ").append(c.getNameDB()).append("** – Flussrennen bis ")
+		sb.append("**CW-Kickpunkte ").append(c.getNameDB()).append("** – Flussrennen bis ")
 				.append(ende.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy"))).append("\n");
 		sb.append(scharf ? "Vergeben:\n" : "**Probelauf – nichts vergeben.** So wäre es gewesen:\n");
 		sb.append("Schiff nach Tag 3 im Ziel: ")
@@ -268,23 +310,58 @@ public final class CwKickpunkte {
 		if (!abgemeldet.isEmpty()) {
 			sb.append("Abgemeldet, übersprungen: ").append(String.join(", ", abgemeldet)).append("\n");
 		}
+		if (!nichtAlleTage.isEmpty()) {
+			sb.append("Nicht alle Kampftage im Clan, kein KP: ").append(String.join(", ", nichtAlleTage)).append("\n");
+		}
+		if (!unbekannt.isEmpty()) {
+			sb.append("Beitritt nicht feststellbar (Bot hat den Clan zum Rennbeginn nicht gesehen), kein KP: ")
+					.append(String.join(", ", unbekannt)).append("\n");
+		}
 
 		long max = c.getMaxKickpoints() == null ? 0 : c.getMaxKickpoints();
+		List<String> drueber = amMaximum(c, neu);
+		sb.append("\n**Maximum (").append(max).append(" KP) erreicht").append(scharf ? "" : ", wenn vergeben")
+				.append(":** ").append(drueber.isEmpty() ? "keiner – niemand muss gekickt werden." : String.join(", ", drueber));
+
+		// Die Liste ohne Ping; gepingt wird Lenni nur, wenn jemand gekickt werden muss.
+		Nachricht.sende(KANAL, sb.toString());
+		String kick = kickMeldung(c.getNameDB(), drueber, max, scharf);
+		if (kick != null) {
+			Nachricht.sende(KANAL, kick, PING);
+		}
+	}
+
+	/**
+	 * Alle im Clan, deren aktive Kickpunkte (plus {@code neu}, die im Probelauf nur gedachten) das
+	 * Maximum erreichen, als „Name (n KP)“.
+	 */
+	static List<String> amMaximum(Clan c, Map<String, Long> neu) {
+		long max = c.getMaxKickpoints() == null ? 0 : c.getMaxKickpoints();
 		List<String> drueber = new ArrayList<>();
+		if (max <= 0) {
+			return drueber;
+		}
 		for (Player p : c.getPlayersDB()) {
 			long summe = 0;
 			for (Kickpoint kp : new Player(p.getTag()).getActiveKickpoints()) {
 				summe += kp.getAmount();
 			}
 			summe += neu.getOrDefault(p.getTag(), 0L);
-			if (max > 0 && summe >= max) {
+			if (summe >= max) {
 				drueber.add(MessageUtil.unformat(p.getNameDB()) + " (" + summe + " KP)");
 			}
 		}
-		sb.append("\n**Maximum (").append(max).append(" KP) erreicht").append(scharf ? "" : ", wenn vergeben")
-				.append(":** ").append(drueber.isEmpty() ? "keiner – niemand muss gekickt werden." : String.join(", ", drueber));
+		return drueber;
+	}
 
-		sende(sb.toString());
+	/** Die Ping-Nachricht an Lenni, oder null, wenn niemand am Maximum ist. */
+	static String kickMeldung(String clanName, List<String> drueber, long max, boolean scharf) {
+		if (drueber.isEmpty()) {
+			return null;
+		}
+		return "<@" + PING + "> " + (scharf ? "" : "(Probelauf, nichts vergeben) ") + "**" + clanName
+				+ ": Maximum (" + max + " KP) erreicht" + (scharf ? "" : ", wenn vergeben") + " – bitte kicken:** "
+				+ String.join(", ", drueber);
 	}
 
 	/** null = nichts. t = {fame, decksUsed} oder null, wenn nicht im Rennen. */
@@ -300,25 +377,6 @@ public final class CwKickpunkte {
 			return zielNachTag3 ? GRUND_3 : GRUND_4;
 		}
 		return null;
-	}
-
-	private static void sende(String text) {
-		TextChannel k = Bot.getJda().getTextChannelById(KANAL);
-		if (k == null) {
-			System.err.println("CW-KP: Kanal " + KANAL + " nicht gefunden");
-			return;
-		}
-		StringBuilder teil = new StringBuilder();
-		for (String zeile : text.split("\n")) {
-			if (teil.length() + zeile.length() + 1 > 1900) {
-				k.sendMessage(teil.toString()).queue();
-				teil.setLength(0);
-			}
-			teil.append(zeile).append("\n");
-		}
-		if (teil.length() > 0) {
-			k.sendMessage(teil.toString()).queue();
-		}
 	}
 
 	private static String enc(String tag) {
