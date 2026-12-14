@@ -19,6 +19,7 @@ import datautil.APIUtil;
 import datautil.ApiResponse;
 import datautil.DBUtil;
 import datawrapper.MemberSignoff;
+import datawrapper.Player;
 
 /**
  * Listen für LOST F2P + Pass (Wunsch Lenni, Freigabe Pixel 14.12.2026): Nach jedem Flussrennen mit
@@ -28,7 +29,7 @@ import datawrapper.MemberSignoff;
  * „Nicht teilgenommen“ = im Rennprotokoll (riverracelog) mit 0 Decks geführt. Das Protokoll führt
  * alle, die zum Rennende im Clan waren, auch mit 0 Decks (geprüft 14.12.2026). Wer in einem der
  * beiden Rennen gar nicht geführt ist, war da nicht im Clan und zählt nicht. Nur wer jetzt noch
- * im Clan ist; Abgemeldete werden übersprungen. Ist niemand betroffen, wird nichts gepostet.
+ * im Clan ist; Abgemeldete, Anführer und Vize werden übersprungen. Ist niemand betroffen, wird nichts gepostet.
  */
 public final class NichtTeilnahmeListe {
 
@@ -95,6 +96,12 @@ public final class NichtTeilnahmeListe {
 		List<String> dreimal = new ArrayList<>(); // dreimal (oder öfter)
 		List<String> abgemeldet = new ArrayList<>();
 		for (String tag : treffer) {
+			// Anführer und Vize (auch versteckte) nicht (Lenni 14.12.2026: „vize kannst du gerne weglassen“).
+			Player pl = new Player(tag);
+			Player.RoleType rolle = pl.getRole();
+			if (rolle == Player.RoleType.LEADER || rolle == Player.RoleType.COLEADER || pl.isHiddenColeader()) {
+				continue;
+			}
 			String name = MessageUtil.unformat(mitglieder.get(tag)) + " (" + tag + ")";
 			if (MemberSignoff.isSignedOff(tag)) {
 				abgemeldet.add(name);
