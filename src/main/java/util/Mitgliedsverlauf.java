@@ -127,6 +127,12 @@ public final class Mitgliedsverlauf {
 	 */
 	public static Status durchgehend(String quelle, String gruppe, String tag, Instant von, Instant bis,
 			Duration luecke) {
+		return durchgehend(quelle, gruppe, tag, von, bis, luecke, luecke);
+	}
+
+	/** Wie oben, aber Lücken mitten im Zeitraum dürfen bis {@code lueckeMitte} groß sein. */
+	public static Status durchgehend(String quelle, String gruppe, String tag, Instant von, Instant bis,
+			Duration luecke, Duration lueckeMitte) {
 		Instant sVon = letzteSichtung(quelle, gruppe, von);
 		Instant sBis = letzteSichtung(quelle, gruppe, bis);
 		if (sVon == null || sBis == null || sVon.isBefore(von.minus(luecke)) || sBis.isBefore(bis.minus(luecke))) {
@@ -134,7 +140,7 @@ public final class Mitgliedsverlauf {
 		}
 		// Eine lange Lücke mitten im Zeitraum (Bot/API tagelang weg) kann einen Austritt verdecken, weil
 		// ein Zeitraum über sie hinweg verlängert wird: dann lieber UNBEKANNT als ein falsches JA (Review 14.12.).
-		if (groessteLuecke(quelle, gruppe, sVon, sBis).compareTo(luecke) > 0) {
+		if (groessteLuecke(quelle, gruppe, sVon, sBis).compareTo(lueckeMitte) > 0) {
 			return Status.UNBEKANNT;
 		}
 		String sql = "SELECT count(*) FROM mitglied_verlauf WHERE quelle = ? AND gruppe = ? AND player_tag = ? "

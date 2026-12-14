@@ -58,6 +58,11 @@ public final class MonatsWins {
 	/** Mitgliedschaft: Sichtung spätestens so lange nach Monatsbeginn (Listen kommen stündlich um :21). */
 	static final Duration NACHFRIST_BEGINN = Duration.ofMinutes(90);
 	static final Duration LUECKE = Duration.ofHours(6);
+	/**
+	 * Lücke mitten im Monat (Bot aus): bis 24 h gilt die Mitgliedschaft als durchgehend. Am 01.12.2026 fehlten
+	 * wegen des Plattenumbaus 7¾ h; ein Austritt mit Wiedereintritt darin wäre ohnehin fast der ganze Monat.
+	 */
+	static final Duration LUECKE_MITTE = Duration.ofHours(24);
 
 	private static final ScheduledExecutorService TAKT = Executors.newSingleThreadScheduledExecutor(r -> {
 		Thread t = new Thread(r, "monatswins-takt");
@@ -333,7 +338,7 @@ public final class MonatsWins {
 			boolean abgemeldet = imMonatAbgemeldet(p.getTag(), monat);
 			Mitgliedsverlauf.Status dabei = abgemeldet ? Mitgliedsverlauf.Status.JA
 					: Mitgliedsverlauf.durchgehend(Mitgliedsverlauf.BOT, Mitgliedsverlauf.FAMILIE, p.getTag(),
-							monatsBeginn.plus(NACHFRIST_BEGINN), bis.minus(Duration.ofMinutes(30)), LUECKE);
+							monatsBeginn.plus(NACHFRIST_BEGINN), bis.minus(Duration.ofMinutes(30)), LUECKE, LUECKE_MITTE);
 			Wins w = abgemeldet || dabei != Mitgliedsverlauf.Status.JA ? null : rechne(p, monat, laufend);
 			faelle.add(new Fall(p, name, urteile(false, abgemeldet, dabei, w, schwelle), w));
 		}

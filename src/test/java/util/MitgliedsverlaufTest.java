@@ -84,6 +84,8 @@ class MitgliedsverlaufTest {
 		assertEquals(Status.JA, Mitgliedsverlauf.durchgehend(Q, G, "#A", h(0), h(2), L));
 		assertEquals(Status.JA, Mitgliedsverlauf.durchgehend(Q, G, "#A", h(20), h(22), L));
 		assertEquals(Duration.ofHours(18), Mitgliedsverlauf.groessteLuecke(Q, G, h(0), h(22)));
+		// mit großzügiger Toleranz für die Mitte (Monats-Wins: 24 h) wieder JA
+		assertEquals(Status.JA, Mitgliedsverlauf.durchgehend(Q, G, "#A", h(1), h(21), L, Duration.ofHours(24)));
 	}
 
 	@Test
