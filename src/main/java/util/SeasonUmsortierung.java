@@ -630,7 +630,7 @@ public final class SeasonUmsortierung {
 			}
 		}
 		if (!p.nichtMehrDa().isEmpty()) {
-			sb.append("\nIn der Liste, aber nicht mehr in der Mitgliederliste: ").append(String.join(", ", p.nichtMehrDa()))
+			sb.append("\nIn der Liste, aber nicht (mehr) in LOST, LOST 2 oder der Warteliste: ").append(String.join(", ", p.nichtMehrDa()))
 					.append("\n");
 		}
 		if (l.spiel() != null) {
