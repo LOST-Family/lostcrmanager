@@ -30,9 +30,11 @@ class NichtTeilnahmeListeTest {
 
 	@Test
 	void textPingtKim() {
-		String t = NichtTeilnahmeListe.text(List.of("Anna (#A)"), List.of("Bert (#B)"), LocalDate.of(2026, 12, 14));
+		String t = NichtTeilnahmeListe.text(List.of("Anna (#A)"), List.of("Cora (#C)"), List.of("Bert (#B)"),
+				LocalDate.of(2026, 12, 14));
 		assertTrue(t.startsWith("<@" + NichtTeilnahmeListe.PING + ">"));
-		assertTrue(t.contains("- Anna (#A)"));
+		assertTrue(t.indexOf("- Anna (#A)") < t.indexOf("Liste 2"));
+		assertTrue(t.indexOf("- Cora (#C)") > t.indexOf("Liste 2"));
 		assertTrue(t.contains("14.12.2026"));
 		assertTrue(t.contains("Abgemeldet, nicht aufgeführt: Bert (#B)"));
 	}

@@ -21,9 +21,9 @@ import datautil.DBUtil;
 import datawrapper.MemberSignoff;
 
 /**
- * Liste für LOST F2P + Pass (Wunsch Lenni, Freigabe Pixel 14.12.2026): Nach jedem Flussrennen alle,
- * die die letzten zwei Rennen hintereinander nicht teilgenommen haben, mit Ping an Kim in den
- * Kanal 1400357849988861952. Keine Kickpunkte.
+ * Listen für LOST F2P + Pass (Wunsch Lenni, Freigabe Pixel 14.12.2026): Nach jedem Flussrennen mit
+ * Ping an Kim in den Kanal 1400357849988861952: Liste 1 = genau die letzten zwei Rennen komplett
+ * nicht gespielt (an keinem der 4 Kampftage), Liste 2 = die letzten drei. Keine Kickpunkte.
  *
  * „Nicht teilgenommen“ = im Rennprotokoll (riverracelog) mit 0 Decks geführt. Das Protokoll führt
  * alle, die zum Rennende im Clan waren, auch mit 0 Decks (geprüft 14.12.2026). Wer in einem der
@@ -60,7 +60,7 @@ public final class NichtTeilnahmeListe {
 
 	static void pruefeClan() {
 		String c = URLEncoder.encode(CLAN, StandardCharsets.UTF_8);
-		ApiResponse r = APIUtil.raw("GET", "/clans/" + c + "/riverracelog", Map.of("limit", "2"), null);
+		ApiResponse r = APIUtil.raw("GET", "/clans/" + c + "/riverracelog", Map.of("limit", "3"), null);
 		if (r.status() != 200) {
 			return;
 		}
@@ -88,14 +88,18 @@ public final class NichtTeilnahmeListe {
 			mitglieder.put(p.getString("tag"), p.optString("name", p.getString("tag")));
 		}
 
+		Map<String, Integer> drittes = items.length() >= 3 ? teilnehmer(items.getJSONObject(2)) : Map.of();
 		List<String> treffer = zweimalNicht(teilnehmer(items.getJSONObject(0)), teilnehmer(items.getJSONObject(1)),
 				mitglieder.keySet());
-		List<String> namen = new ArrayList<>();
+		List<String> namen = new ArrayList<>(); // genau zweimal
+		List<String> dreimal = new ArrayList<>(); // dreimal (oder öfter)
 		List<String> abgemeldet = new ArrayList<>();
 		for (String tag : treffer) {
 			String name = MessageUtil.unformat(mitglieder.get(tag)) + " (" + tag + ")";
 			if (MemberSignoff.isSignedOff(tag)) {
 				abgemeldet.add(name);
+			} else if (Integer.valueOf(0).equals(drittes.get(tag))) {
+				dreimal.add(name);
 			} else {
 				namen.add(name);
 			}
@@ -103,19 +107,30 @@ public final class NichtTeilnahmeListe {
 
 		// Erst merken, dann posten: lieber einmal zu wenig als doppelt.
 		int n = DBUtil.executeUpdateZaehle("INSERT INTO nicht_teilnahme_liste (clan_tag, rennen_ende, anzahl) "
-				+ "VALUES (?, ?, ?) ON CONFLICT DO NOTHING", CLAN, java.sql.Date.valueOf(ende), namen.size());
-		if (n != 1 || namen.isEmpty()) {
+				+ "VALUES (?, ?, ?) ON CONFLICT DO NOTHING", CLAN, java.sql.Date.valueOf(ende), namen.size() + dreimal.size());
+		if (n != 1 || namen.isEmpty() && dreimal.isEmpty()) {
 			return;
 		}
-		Nachricht.sende(KANAL, text(namen, abgemeldet, ende), PING);
+		Nachricht.sende(KANAL, text(namen, dreimal, abgemeldet, ende), PING);
 	}
 
-	static String text(List<String> namen, List<String> abgemeldet, LocalDate ende) {
+	static String text(List<String> namen, List<String> dreimal, List<String> abgemeldet, LocalDate ende) {
 		StringBuilder sb = new StringBuilder();
-		sb.append("<@").append(PING).append("> **LOST F2P + Pass – zweimal hintereinander nicht am CW teilgenommen** ")
-				.append("(Flussrennen bis ").append(ende.format(DateTimeFormatter.ofPattern("dd.MM.yyyy")))
-				.append(" und die Woche davor, jeweils 0 Decks):\n");
+		sb.append("<@").append(PING).append("> **LOST F2P + Pass – CW hintereinander komplett nicht gespielt** ")
+				.append("(an keinem der 4 Kampftage ein Deck, Flussrennen bis ")
+				.append(ende.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))).append(" und davor)\n");
+		sb.append("\n**Liste 1 – zwei CWs hintereinander:**\n");
+		if (namen.isEmpty()) {
+			sb.append("- niemand\n");
+		}
 		for (String s : namen) {
+			sb.append("- ").append(s).append("\n");
+		}
+		sb.append("\n**Liste 2 – drei CWs hintereinander:**\n");
+		if (dreimal.isEmpty()) {
+			sb.append("- niemand\n");
+		}
+		for (String s : dreimal) {
 			sb.append("- ").append(s).append("\n");
 		}
 		if (!abgemeldet.isEmpty()) {
