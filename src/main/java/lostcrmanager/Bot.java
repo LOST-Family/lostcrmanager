@@ -865,6 +865,7 @@ public class Bot extends ListenerAdapter {
 	public static void startCwKickpunkte() {
 		util.Einstellungen.tabelleAnlegen();
 		util.CwKickpunkte.tabellenAnlegen();
+		util.Inaktivitaet.tabellenAnlegen();
 		util.Mitgliedsverlauf.tabellenAnlegen();
 		Runnable verlauf = () -> new Thread(() -> {
 			try {
@@ -879,6 +880,9 @@ public class Bot extends ListenerAdapter {
 			thread.start();
 		};
 		scheduler.scheduleAtFixedRate(task, 2, 60, TimeUnit.MINUTES);
+		// Inaktivitäts-KP (Lenni/Pixel 14.12.2026): stündlich, versetzt zu den CW-KP.
+		Runnable inaktiv = () -> new Thread(util.Inaktivitaet::pruefe, "inaktivitaet").start();
+		scheduler.scheduleAtFixedRate(inaktiv, 5, 60, TimeUnit.MINUTES);
 		util.MonatsWins.starte();
 		Runnable season = () -> new Thread(() -> {
 			try {
