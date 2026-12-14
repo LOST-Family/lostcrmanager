@@ -883,6 +883,10 @@ public class Bot extends ListenerAdapter {
 		// Inaktivitäts-KP (Lenni/Pixel 14.12.2026): stündlich, versetzt zu den CW-KP.
 		Runnable inaktiv = () -> new Thread(util.Inaktivitaet::pruefe, "inaktivitaet").start();
 		scheduler.scheduleAtFixedRate(inaktiv, 5, 60, TimeUnit.MINUTES);
+		// Liste „zweimal hintereinander nicht am CW“ für LOST F2P + Pass an Kim (Lenni/Pixel 14.12.2026).
+		util.NichtTeilnahmeListe.tabelleAnlegen();
+		Runnable nichtTeil = () -> new Thread(util.NichtTeilnahmeListe::pruefe, "nicht-teilnahme").start();
+		scheduler.scheduleAtFixedRate(nichtTeil, 7, 60, TimeUnit.MINUTES);
 		util.MonatsWins.starte();
 		Runnable season = () -> new Thread(() -> {
 			try {
