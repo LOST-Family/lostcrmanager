@@ -195,6 +195,43 @@ class MonatsWinsAutomatikTest {
 	}
 
 	@Test
+	void scharfPingtNichtFuerAlteKpOderFuehrung() throws Exception {
+		aufbauen();
+		YearMonth m = YearMonth.now(BERLIN);
+		typischerMonat(m);
+		// Genug (hat diesen Monat genug Wins) und Chef stehen schon über dem Maximum: kein neuer Ping deswegen.
+		TestDb.sql("INSERT INTO kickpoints (id, player_tag, date, amount, description, created_by_discord_id, "
+				+ "created_at, expires_at) VALUES (60, '#B', now(), 9, 'x', '1', now(), now() + interval '20 days')");
+		TestDb.sql("INSERT INTO kickpoints (id, player_tag, date, amount, description, created_by_discord_id, "
+				+ "created_at, expires_at) VALUES (61, '#L', now(), 9, 'x', '1', now(), now() + interval '20 days')");
+		Einstellungen.setze(MonatsWins.BEREICH, "scharf", "true");
+		String text = MonatsWins.auswerten(C, m, true);
+		for (Gesendet g : post.alle) {
+			assertEquals(Set.of(), g.pings(), g.text());
+		}
+		assertTrue(text.contains("Genug (9 KP)") && !text.contains("Chef"), text);
+	}
+
+	@Test
+	void apiZumTerminGestoertVergibtNichtsUndHoltNach() throws Exception {
+		aufbauen();
+		YearMonth m = YearMonth.now(BERLIN);
+		typischerMonat(m);
+		for (String t : List.of("#A", "#B", "#N", "#S")) {
+			api.setze("/players/" + t, 500, "{}");
+		}
+		Einstellungen.setze(MonatsWins.BEREICH, "scharf", "true");
+		assertNull(MonatsWins.auswerten(C, m, true));
+		assertEquals(0, TestDb.zahl("SELECT count(*) FROM kickpoints"));
+		assertTrue(post.alle.isEmpty(), post.alles());
+		assertFalse(MonatsWins.istAusgewertet(C, m), "bleibt fürs Nachholen offen");
+		assertTrue(MonatsWins.zuVieleOhneDaten(List.of(Urteil.KEINE_DATEN, Urteil.GENUG, Urteil.GENUG)));
+		assertFalse(MonatsWins.zuVieleOhneDaten(List.of(Urteil.KEINE_DATEN, Urteil.GENUG, Urteil.GENUG,
+				Urteil.GENUG, Urteil.KICKPUNKT)));
+		assertFalse(MonatsWins.zuVieleOhneDaten(List.of()));
+	}
+
+	@Test
 	void andereSchwelleUndFehlenderGrund() throws Exception {
 		aufbauen();
 		YearMonth m = YearMonth.now(BERLIN);

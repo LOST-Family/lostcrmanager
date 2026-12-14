@@ -42,7 +42,9 @@ import datautil.DBUtil;
  * Ein Zeitraum läuft weiter, solange der Spieler in jeder Sichtung der Gruppe dabei ist – auch über eine
  * Lücke (Bot aus, API weg) hinweg, denn verglichen wird mit der jeweils letzten Sichtung. Ob jemand
  * durchgehend dabei war, beantwortet {@link #durchgehend}: nur „ja“, wenn es Sichtungen an beiden Enden
- * gibt; ohne Sichtung in der Nähe heißt es „unbekannt“ (dann vergibt keine Automatik etwas).
+ * gibt; ohne Sichtung in der Nähe heißt es „unbekannt“ (dann vergibt keine Automatik etwas). Ebenso
+ * „unbekannt“, wenn zwischen den beiden Enden irgendwo eine Lücke größer als {@code luecke} klafft – dort
+ * könnte ein Austritt mit Wiedereintritt unbemerkt geblieben sein.
  */
 public final class Mitgliedsverlauf {
 
@@ -130,6 +132,11 @@ public final class Mitgliedsverlauf {
 		if (sVon == null || sBis == null || sVon.isBefore(von.minus(luecke)) || sBis.isBefore(bis.minus(luecke))) {
 			return Status.UNBEKANNT;
 		}
+		// Eine lange Lücke mitten im Zeitraum (Bot/API tagelang weg) kann einen Austritt verdecken, weil
+		// ein Zeitraum über sie hinweg verlängert wird: dann lieber UNBEKANNT als ein falsches JA (Review 14.12.).
+		if (groessteLuecke(quelle, gruppe, sVon, sBis).compareTo(luecke) > 0) {
+			return Status.UNBEKANNT;
+		}
 		String sql = "SELECT count(*) FROM mitglied_verlauf WHERE quelle = ? AND gruppe = ? AND player_tag = ? "
 				+ "AND von <= ? AND bis >= ?";
 		try (PreparedStatement ps = Connection.getConnection().prepareStatement(sql)) {
@@ -145,6 +152,26 @@ public final class Mitgliedsverlauf {
 		} catch (SQLException e) {
 			System.err.println("Mitgliedsverlauf: Abfrage für " + tag + " gescheitert: " + e.getMessage());
 			return Status.UNBEKANNT;
+		}
+	}
+
+	/** Größter Abstand zweier aufeinanderfolgender Sichtungen in [von, bis]; bei Fehler unendlich groß. */
+	static Duration groessteLuecke(String quelle, String gruppe, Instant von, Instant bis) {
+		String sql = "SELECT COALESCE(EXTRACT(EPOCH FROM max(zeit - davor)), 0) FROM (SELECT zeit, "
+				+ "lag(zeit) OVER (ORDER BY zeit) AS davor FROM mitglied_sichtung WHERE quelle = ? AND gruppe = ? "
+				+ "AND zeit >= ? AND zeit <= ?) x";
+		try (PreparedStatement ps = Connection.getConnection().prepareStatement(sql)) {
+			ps.setString(1, quelle);
+			ps.setString(2, gruppe);
+			ps.setTimestamp(3, Timestamp.from(von));
+			ps.setTimestamp(4, Timestamp.from(bis));
+			try (ResultSet rs = ps.executeQuery()) {
+				rs.next();
+				return Duration.ofMillis(Math.round(rs.getDouble(1) * 1000));
+			}
+		} catch (SQLException e) {
+			System.err.println("Mitgliedsverlauf: Lückenprüfung gescheitert: " + e.getMessage());
+			return Duration.ofDays(36500);
 		}
 	}
 

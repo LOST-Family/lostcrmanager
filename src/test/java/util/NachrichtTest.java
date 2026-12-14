@@ -48,6 +48,11 @@ class NachrichtTest {
 		// eine einzelne Riesenzeile wird hart geteilt
 		List<String> r = Nachricht.teile("y".repeat(5000));
 		assertTrue(r.stream().allMatch(s -> s.length() <= Nachricht.STUECK + 1));
+		// genau ein oder zwei volle Stücke: nie ein leeres Teil (Discord lehnt leere Nachrichten ab)
+		for (String text : List.of("y".repeat(Nachricht.STUECK), "y".repeat(2 * Nachricht.STUECK),
+				"a\n" + "y".repeat(Nachricht.STUECK) + "\nb")) {
+			assertTrue(Nachricht.teile(text).stream().noneMatch(String::isEmpty), Nachricht.teile(text).toString());
+		}
 	}
 
 	@Test

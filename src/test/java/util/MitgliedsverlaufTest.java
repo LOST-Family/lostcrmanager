@@ -74,6 +74,19 @@ class MitgliedsverlaufTest {
 	}
 
 	@Test
+	void langeLueckeMittendrinIstUnbekannt() {
+		// Bot/API 18 h weg: ein Austritt mit Wiedereintritt könnte unbemerkt sein → kein JA (Review 14.12.).
+		for (int i : new int[] { 0, 1, 2, 20, 21, 22 }) {
+			Mitgliedsverlauf.sichtung(Q, G, h(i), List.of("#A"));
+		}
+		assertEquals(Status.UNBEKANNT, Mitgliedsverlauf.durchgehend(Q, G, "#A", h(1), h(21), L));
+		// die Abschnitte vor und nach der Lücke für sich sind eindeutig
+		assertEquals(Status.JA, Mitgliedsverlauf.durchgehend(Q, G, "#A", h(0), h(2), L));
+		assertEquals(Status.JA, Mitgliedsverlauf.durchgehend(Q, G, "#A", h(20), h(22), L));
+		assertEquals(Duration.ofHours(18), Mitgliedsverlauf.groessteLuecke(Q, G, h(0), h(22)));
+	}
+
+	@Test
 	void ohneSichtungInDerNaeheUnbekannt() {
 		Mitgliedsverlauf.sichtung(Q, G, h(0), List.of("#A"));
 		Mitgliedsverlauf.sichtung(Q, G, h(20), List.of("#A"));

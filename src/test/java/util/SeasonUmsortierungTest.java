@@ -328,7 +328,7 @@ class SeasonUmsortierungTest {
 		assertEquals(1, post.alle.size(), post.alles());
 		Gesendet g = post.alle.get(0);
 		assertEquals(SeasonUmsortierung.KANAL_BEFEHLE, g.kanal());
-		assertEquals(SeasonUmsortierung.KNOPF_ID + ms, g.knopf());
+		assertNull(g.knopf(), "Knopf erst nach Lennis Okay (Schalter knopf)");
 		assertEquals(Set.of(SeasonUmsortierung.PING), g.pings());
 		assertTrue(g.text().contains("Vorschau, nichts geändert") && g.text().contains("2026-12 → 2027-01"), g.text());
 		assertEquals(L2, TestDb.text("SELECT clan_tag FROM clan_members WHERE player_tag = '#A'"));

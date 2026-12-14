@@ -24,6 +24,9 @@ class SeasonKnopfTest {
 				.contains("älter als 72 Stunden"));
 		assertEquals("Diese Liste wurde schon ausgeführt.", seasonsortierung.SeasonUmsortierungRegeln
 				.knopfNochGueltig(jetzt - STUNDE, jetzt, Long.toString(jetzt - STUNDE), "vorschau"));
+		assertEquals("Diese Liste wurde schon ausgeführt.", seasonsortierung.SeasonUmsortierungRegeln
+				.knopfNochGueltig(jetzt - STUNDE, jetzt, (jetzt - STUNDE) + ",999", "vorschau"));
+		assertNull(seasonsortierung.SeasonUmsortierungRegeln.knopfNochGueltig(jetzt - STUNDE, jetzt, "999,123", "vorschau"));
 		assertEquals("Die Season-Umsortierung ist ausgeschaltet.",
 				seasonsortierung.SeasonUmsortierungRegeln.knopfNochGueltig(jetzt - STUNDE, jetzt, null, "aus"));
 	}
@@ -46,6 +49,9 @@ class SeasonKnopfTest {
 		TestDb.spieler("#VER", "300000000000000003", "versteckt");
 		TestDb.mitglied("#VER", SeasonUmsortierung.LOST, "hiddencoleader");
 		long jetzt = System.currentTimeMillis();
+		assertTrue(seasonsortierung.darf("300000000000000001", jetzt - STUNDE, jetzt).contains("ausgeschaltet"),
+				"ohne Schalter knopf kein Ausführen");
+		Einstellungen.setze(SeasonUmsortierung.BEREICH, "knopf", "true");
 		assertNull(seasonsortierung.darf("300000000000000001", jetzt - STUNDE, jetzt));
 		assertNull(seasonsortierung.darf("300000000000000004", jetzt - STUNDE, jetzt));
 		assertTrue(seasonsortierung.darf("300000000000000002", jetzt - STUNDE, jetzt).startsWith("Ausführen dürfen nur"));

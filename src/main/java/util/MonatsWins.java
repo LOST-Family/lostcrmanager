@@ -267,7 +267,7 @@ public final class MonatsWins {
 	 * Wertet einen Clan für einen Monat aus, genau einmal (erst markieren, dann vergeben).
 	 *
 	 * @param laufend true = Termin 23:59:59 (Wins live von der API), false = Nachholen aus der Datenbank
-	 * @return der gepostete Text, oder null, wenn schon ausgewertet
+	 * @return der gepostete Text, oder null, wenn schon ausgewertet oder (zum Termin) die API für zu viele ausfiel
 	 */
 	public static String auswerten(String clan, YearMonth monat, boolean laufend) {
 		boolean scharf = Einstellungen.an(BEREICH, "scharf", false);
@@ -281,8 +281,19 @@ public final class MonatsWins {
 			return null;
 		}
 		try {
-			return auswertenText(clan, monat, laufend, scharf, schwelle, grundName);
-		} catch (RuntimeException e) {
+			String text = auswertenText(clan, monat, laufend, scharf, schwelle, grundName);
+			if (text == null) {
+				// API zum Termin gestört: Markierung zurücknehmen, nachholen() rechnet am 1./2. aus der DB.
+				DBUtil.executeUpdate("UPDATE monatswins_auswertung SET ausgewertet = NULL WHERE clan_tag = ? AND monat = ?",
+						clan, monat.toString());
+				System.err.println("Monats-Wins: " + monat + " für " + clan
+						+ ": zu viele Wins nicht abrufbar, nichts vergeben – wird aus der Datenbank nachgeholt.");
+			}
+			return text;
+		} catch (RuntimeException | Error e) {
+			if (e instanceof VirtualMachineError) {
+				throw e;
+			}
 			Nachricht.sende(CwKickpunkte.KANAL, "<@" + CwKickpunkte.PING + "> Die automatische Monats-Wins-Auswertung "
 					+ monat + " für " + clan + " ist fehlgeschlagen. Bitte per /winsfails prüfen.", CwKickpunkte.PING);
 			throw e;
@@ -305,6 +316,12 @@ public final class MonatsWins {
 		Map<Urteil, List<String>> gruppen = new HashMap<>();
 		List<String> zeilen = new ArrayList<>();
 		Map<String, Long> neu = new HashMap<>();
+		java.util.Set<String> betroffen = new java.util.HashSet<>();
+		// Erst alle urteilen, dann vergeben: Fällt die API zum Termin für viele aus, wird nichts vergeben
+		// und der Monat später aus der Datenbank nachgeholt (Review 14.12.).
+		record Fall(Player p, String name, Urteil u, Wins w) {
+		}
+		List<Fall> faelle = new ArrayList<>();
 		for (Player p : c.getPlayersDB()) {
 			Player.RoleType rolle = p.getRole();
 			boolean fuehrung = rolle == Player.RoleType.LEADER || rolle == Player.RoleType.COLEADER
@@ -318,13 +335,23 @@ public final class MonatsWins {
 					: Mitgliedsverlauf.durchgehend(Mitgliedsverlauf.BOT, Mitgliedsverlauf.FAMILIE, p.getTag(),
 							monatsBeginn.plus(NACHFRIST_BEGINN), bis.minus(Duration.ofMinutes(30)), LUECKE);
 			Wins w = abgemeldet || dabei != Mitgliedsverlauf.Status.JA ? null : rechne(p, monat, laufend);
-			Urteil u = urteile(false, abgemeldet, dabei, w, schwelle);
+			faelle.add(new Fall(p, name, urteile(false, abgemeldet, dabei, w, schwelle), w));
+		}
+		if (laufend && zuVieleOhneDaten(faelle.stream().map(Fall::u).toList())) {
+			return null;
+		}
+		for (Fall f : faelle) {
+			Player p = f.p();
+			String name = f.name();
+			Urteil u = f.u();
+			Wins w = f.w();
 			if (u == Urteil.KICKPUNKT) {
 				StringBuilder z = new StringBuilder("- ").append(name).append(": ").append(w.wins()).append(" Wins");
 				if (!grundDa) {
 					z.append(" – Grund „").append(grundName).append("“ fehlt in der Datenbank, nichts vergeben");
 				} else {
 					z.append(" → ").append(grund.getAmount()).append(" KP");
+					betroffen.add(p.getTag());
 					if (scharf) {
 						int id = kpadd.addKPtoDB(p.getTag(), Timestamp.from(Instant.now()), grund,
 								Bot.getJda().getSelfUser().getId());
@@ -372,7 +399,7 @@ public final class MonatsWins {
 		String text = sb.toString();
 		if (scharf) {
 			Nachricht.sende(CwKickpunkte.KANAL, text);
-			String kick = CwKickpunkte.kickMeldung(c.getNameDB(), drueber, max, true);
+			String kick = CwKickpunkte.kickMeldung(c.getNameDB(), CwKickpunkte.amMaximum(c, neu, betroffen), max, true);
 			if (kick != null) {
 				Nachricht.sende(CwKickpunkte.KANAL, kick, CwKickpunkte.PING);
 			}
@@ -380,6 +407,15 @@ public final class MonatsWins {
 			Nachricht.sende(CwKickpunkte.KANAL, text, CwKickpunkte.PING);
 		}
 		return text;
+	}
+
+	/** Mehr als 20 % ohne abrufbare Wins: API zum Termin vermutlich gestört. */
+	static boolean zuVieleOhneDaten(List<Urteil> urteile) {
+		if (urteile.isEmpty()) {
+			return false;
+		}
+		long ohne = urteile.stream().filter(u -> u == Urteil.KEINE_DATEN).count();
+		return ohne * 5 > urteile.size();
 	}
 
 	private static void haenge(StringBuilder sb, Map<Urteil, List<String>> gruppen, Urteil u, String titel) {

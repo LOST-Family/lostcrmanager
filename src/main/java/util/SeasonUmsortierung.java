@@ -646,11 +646,25 @@ public final class SeasonUmsortierung {
 
 	// ---------- Vorschau und Ausführen ----------
 
+	/** Steht die Liste im Merker (kommagetrennte Millis aller ausgeführten Listen)? */
+	public static boolean schonAusgefuehrt(long listeMs, String merker) {
+		if (merker == null) {
+			return false;
+		}
+		for (String m : merker.split(",")) {
+			if (m.trim().equals(Long.toString(listeMs))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	public static void vorschauPosten(long listeMs, String anlass) {
 		try {
 			Lage l = lage(listeMs, mitgliederAusDb(), spielStand(), gilde());
 			String kurz = "<@" + PING + "> " + kurzbericht(l, anlass, false, null);
-			boolean knopf = Einstellungen.an(BEREICH, "knopf", true);
+			// Knopf erst nach Lennis Okay (erster Season-Reset nur Probelauf): Vorgabe aus.
+			boolean knopf = Einstellungen.an(BEREICH, "knopf", false);
 			if (knopf) {
 				kurz += "\nPasst das? Anführer/Admin: Knopf drücken, dann wird es ausgeführt (Bot-Liste, Rollen, "
 						+ "Pinglisten, Annahmeliste).";
@@ -669,7 +683,7 @@ public final class SeasonUmsortierung {
 	/** Ausführen höchstens einmal je Liste. Gibt den Kurzbericht zurück. */
 	public static synchronized String ausfuehren(long listeMs, String anlass) {
 		String schon = Einstellungen.text(BEREICH, "ausgefuehrt_liste", null);
-		if (Long.toString(listeMs).equals(schon)) {
+		if (schonAusgefuehrt(listeMs, schon)) {
 			return "Diese Liste wurde schon ausgeführt.";
 		}
 		Map<String, String> spiel = spielStand();
@@ -680,7 +694,9 @@ public final class SeasonUmsortierung {
 		} catch (Exception e) {
 			return "Ausführen gescheitert, nichts geändert: " + e.getMessage();
 		}
-		if (!Einstellungen.setze(BEREICH, "ausgefuehrt_liste", Long.toString(listeMs))) {
+		// Alle ausgeführten Listen merken, nicht nur die letzte (sonst wäre ein älterer Knopf wieder gültig).
+		if (!Einstellungen.setze(BEREICH, "ausgefuehrt_liste",
+				schon == null || schon.isBlank() ? Long.toString(listeMs) : schon + "," + listeMs)) {
 			return "Ausführen abgebrochen: Merker nicht speicherbar, nichts geändert.";
 		}
 		List<String> fehler = new ArrayList<>();

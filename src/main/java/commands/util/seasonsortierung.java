@@ -136,6 +136,9 @@ public class seasonsortierung extends ListenerAdapter {
 		if (!ok) {
 			return "Ausführen dürfen nur Anführer und Admins von LOST oder LOST 2.";
 		}
+		if (!Einstellungen.an(SeasonUmsortierung.BEREICH, "knopf", false)) {
+			return "Ausführen per Knopf ist noch ausgeschaltet (erst nach Lennis Okay) – bitte von Hand sortieren.";
+		}
 		return SeasonUmsortierungRegeln.knopfNochGueltig(listeMs, jetzt,
 				Einstellungen.text(SeasonUmsortierung.BEREICH, "ausgefuehrt_liste", null),
 				Einstellungen.text(SeasonUmsortierung.BEREICH, "modus", "vorschau"));
@@ -151,7 +154,7 @@ public class seasonsortierung extends ListenerAdapter {
 			if ("aus".equalsIgnoreCase(modus)) {
 				return "Die Season-Umsortierung ist ausgeschaltet.";
 			}
-			if (Long.toString(listeMs).equals(ausgefuehrt)) {
+			if (SeasonUmsortierung.schonAusgefuehrt(listeMs, ausgefuehrt)) {
 				return "Diese Liste wurde schon ausgeführt.";
 			}
 			if (jetzt - listeMs > 72L * 3600 * 1000) {

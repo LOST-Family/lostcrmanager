@@ -94,7 +94,9 @@ public final class CwKickpunkte {
 			}
 			try {
 				werteAus(clan);
-			} catch (Exception e) {
+			} catch (VirtualMachineError e) {
+				throw e;
+			} catch (Throwable e) {
 				System.err.println("CW-KP: Auswertung für " + clan + " fehlgeschlagen: " + e);
 				e.printStackTrace();
 			}
@@ -216,7 +218,7 @@ public final class CwKickpunkte {
 		}
 		try {
 			auswerten(clan, clanJson, ende, endeZeit, ziel, scharf);
-		} catch (RuntimeException e) {
+		} catch (RuntimeException | Error e) {
 			// Schon als ausgewertet markiert: nicht stumm bleiben, sonst wartet Lenni vergeblich.
 			Nachricht.sende(KANAL, "<@" + PING + "> Die automatische CW-Auswertung für " + clan
 					+ " ist fehlgeschlagen. Bitte diese Woche per /cwfails prüfen.", PING);
@@ -285,6 +287,7 @@ public final class CwKickpunkte {
 				.append("\n");
 
 		Map<String, Long> neu = new HashMap<>();
+		java.util.Set<String> betroffen = new java.util.HashSet<>();
 		if (liste.isEmpty()) {
 			sb.append("- niemand unter der Hürde\n");
 		}
@@ -298,6 +301,7 @@ public final class CwKickpunkte {
 			sb.append("- ").append(MessageUtil.unformat(e.spieler().getNameDB())).append(": ")
 					.append(e.punkte() == null || e.decks() == 0 ? "nicht teilgenommen" : e.punkte() + " Punkte")
 					.append(" → ").append(kr.getAmount()).append(" KP");
+			betroffen.add(e.spieler().getTag());
 			if (scharf) {
 				int id = kpadd.addKPtoDB(e.spieler().getTag(), Timestamp.from(Instant.now()), kr,
 						Bot.getJda().getSelfUser().getId());
@@ -325,7 +329,7 @@ public final class CwKickpunkte {
 
 		// Die Liste ohne Ping; gepingt wird Lenni nur, wenn jemand gekickt werden muss.
 		Nachricht.sende(KANAL, sb.toString());
-		String kick = kickMeldung(c.getNameDB(), drueber, max, scharf);
+		String kick = kickMeldung(c.getNameDB(), amMaximum(c, neu, betroffen), max, scharf);
 		if (kick != null) {
 			Nachricht.sende(KANAL, kick, PING);
 		}
@@ -336,12 +340,28 @@ public final class CwKickpunkte {
 	 * Maximum erreichen, als „Name (n KP)“.
 	 */
 	static List<String> amMaximum(Clan c, Map<String, Long> neu) {
+		return amMaximum(c, neu, null);
+	}
+
+	/**
+	 * Wie oben, aber Anführer/Vize/Admins nie, und mit {@code nur} != null nur diese Spieler (die in
+	 * diesem Lauf einen KP bekommen haben): so wird Lenni nicht jede Woche für dieselben alten KP gepingt.
+	 */
+	static List<String> amMaximum(Clan c, Map<String, Long> neu, java.util.Set<String> nur) {
 		long max = c.getMaxKickpoints() == null ? 0 : c.getMaxKickpoints();
 		List<String> drueber = new ArrayList<>();
 		if (max <= 0) {
 			return drueber;
 		}
 		for (Player p : c.getPlayersDB()) {
+			if (nur != null && !nur.contains(p.getTag())) {
+				continue;
+			}
+			Player.RoleType rolle = p.getRole();
+			if (rolle == Player.RoleType.LEADER || rolle == Player.RoleType.COLEADER || rolle == Player.RoleType.ADMIN
+					|| p.isHiddenColeader()) {
+				continue;
+			}
 			long summe = 0;
 			for (Kickpoint kp : new Player(p.getTag()).getActiveKickpoints()) {
 				summe += kp.getAmount();

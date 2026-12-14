@@ -113,7 +113,7 @@ public final class Nachricht {
 				teile.add(zeile.substring(0, STUECK));
 				zeile = zeile.substring(STUECK);
 			}
-			if (teil.length() + zeile.length() + 1 > STUECK) {
+			if (teil.length() > 0 && teil.length() + zeile.length() + 1 > STUECK) {
 				teile.add(teil.toString());
 				teil.setLength(0);
 			}
