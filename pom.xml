@@ -70,6 +70,26 @@
 			<version>5.11.4</version>
 			<scope>test</scope>
 		</dependency>
+		<!-- Attrappen für JDA-Objekte in Tests (10.12.2026), nur test-scope. -->
+		<dependency>
+			<groupId>org.mockito</groupId>
+			<artifactId>mockito-core</artifactId>
+			<version>5.23.0</version>
+			<scope>test</scope>
+		</dependency>
+		<!-- Byte Buddy auf den Stand, der offline in ~/.m2 liegt (Mockito wünscht 1.17.7). -->
+		<dependency>
+			<groupId>net.bytebuddy</groupId>
+			<artifactId>byte-buddy</artifactId>
+			<version>1.18.8</version>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>net.bytebuddy</groupId>
+			<artifactId>byte-buddy-agent</artifactId>
+			<version>1.18.8</version>
+			<scope>test</scope>
+		</dependency>
 	</dependencies>
 	<build>
 		<finalName>crmanager</finalName>
@@ -83,6 +103,39 @@
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-surefire-plugin</artifactId>
 				<version>3.5.2</version>
+				<configuration>
+					<!-- @{argLine} trägt den JaCoCo-Agenten; Mockito hängt sich selbst an die JVM. -->
+					<argLine>@{argLine} -XX:+EnableDynamicAgentLoading -Duser.timezone=UTC</argLine>
+					<environmentVariables>
+						<!-- Tests fragen nie die echte CR-API: ohne Attrappe läuft jeder Abruf ins Leere. -->
+						<CR_API_BASE_URL>http://crapi.invalid/v1</CR_API_BASE_URL>
+						<API_UMSCHALTER>${project.build.directory}/test-api-umschalter.conf</API_UMSCHALTER>
+						<REST_API_TOKEN>test-rest-token</REST_API_TOKEN>
+						<LOSTCRMANAGER_API_SECRET>test-link-secret</LOSTCRMANAGER_API_SECRET>
+						<CRMANAGER_API_BIND>127.0.0.1</CRMANAGER_API_BIND>
+					</environmentVariables>
+				</configuration>
+			</plugin>
+			<!-- Testabdeckung (10.12.2026): Bericht unter target/site/jacoco, nur Messung, keine Schwelle. -->
+			<plugin>
+				<groupId>org.jacoco</groupId>
+				<artifactId>jacoco-maven-plugin</artifactId>
+				<version>0.8.14</version>
+				<executions>
+					<execution>
+						<id>vorbereiten</id>
+						<goals>
+							<goal>prepare-agent</goal>
+						</goals>
+					</execution>
+					<execution>
+						<id>bericht</id>
+						<phase>test</phase>
+						<goals>
+							<goal>report</goal>
+						</goals>
+					</execution>
+				</executions>
 			</plugin>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
