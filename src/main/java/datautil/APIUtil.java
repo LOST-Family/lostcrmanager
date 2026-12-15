@@ -195,10 +195,31 @@ public class APIUtil {
 			// Einfacher JSON-Name-Parser ohne Bibliotheken:
 			return responseBody;
 		} else {
-			System.err.println("Fehler beim Abrufen: HTTP " + response.statusCode());
+			System.err.println("Fehler beim Abrufen von Clan " + clanTag + ": HTTP " + response.statusCode());
 			System.err.println("Antwort: " + response.body());
 			return null;
 		}
+	}
+
+	/**
+	 * Spieler, die es bei der API nicht (mehr) gibt (404 notFound), je Adresse mit dem
+	 * Zeitpunkt der letzten Abfrage. Anlass 15.12.2026: ein geloeschtes Konto, das noch
+	 * verlinkt in der Mitgliederliste stand, wurde ueber /api/coleaders alle fuenf Minuten
+	 * zweimal neu abgefragt (~600 Fehlabrufe und 1200 Journalzeilen am Tag, ohne Tag in
+	 * der Meldung). Ein 404 wird deshalb eine halbe Stunde gemerkt; in der Zeit gibt
+	 * getPlayerJson ohne Abruf null zurueck, wie beim 404 selbst. Andere Fehler (5xx,
+	 * Wartung, Zeitlimit) werden nie gemerkt.
+	 */
+	static final long FEHLT_MERKEN_MS = 30 * 60_000L;
+	private static final java.util.concurrent.ConcurrentHashMap<String, Long> FEHLT =
+			new java.util.concurrent.ConcurrentHashMap<>();
+
+	/** Nur fuer Tests: Uhr der Merkliste. */
+	static volatile java.util.function.LongSupplier fehltUhr = System::currentTimeMillis;
+
+	/** Vergisst alle gemerkten 404 (Tests; nach einem Umschalten nicht noetig, die Adresse ist Teil des Schluessels). */
+	public static void fehltVergessen() {
+		FEHLT.clear();
 	}
 
 	public static String getPlayerJson(String playerTag) {
@@ -206,6 +227,14 @@ public class APIUtil {
 		String encodedTag = java.net.URLEncoder.encode(playerTag, java.nio.charset.StandardCharsets.UTF_8);
 
 		String url = basisUrl() + "/players/" + encodedTag;
+
+		Long fehltSeit = FEHLT.get(url);
+		if (fehltSeit != null) {
+			if (fehltUhr.getAsLong() - fehltSeit < FEHLT_MERKEN_MS) {
+				return null;
+			}
+			FEHLT.remove(url);
+		}
 
 		HttpRequest request = HttpRequest.newBuilder().uri(URI.create(url)).timeout(REQUEST_TIMEOUT)
 				.header("Authorization", "Bearer " + apiKey()).header("Accept", "application/json").GET().build();
@@ -222,8 +251,16 @@ public class APIUtil {
 			String responseBody = response.body();
 			// Einfacher JSON-Name-Parser ohne Bibliotheken:
 			return responseBody;
+		} else if (response.statusCode() == 404) {
+			if (FEHLT.size() > 2000) {
+				FEHLT.clear();
+			}
+			FEHLT.put(url, fehltUhr.getAsLong());
+			System.err.println("Spieler " + playerTag + " gibt es bei der API nicht (HTTP 404), frage "
+					+ (FEHLT_MERKEN_MS / 60_000) + " min nicht erneut.");
+			return null;
 		} else {
-			System.err.println("Fehler beim Abrufen: HTTP " + response.statusCode());
+			System.err.println("Fehler beim Abrufen von Spieler " + playerTag + ": HTTP " + response.statusCode());
 			System.err.println("Antwort: " + response.body());
 			return null;
 		}
@@ -250,7 +287,7 @@ public class APIUtil {
 			String responseBody = response.body();
 			return responseBody;
 		} else {
-			System.err.println("Fehler beim Abrufen: HTTP " + response.statusCode());
+			System.err.println("Fehler beim Abrufen des River Race von " + clanTag + ": HTTP " + response.statusCode());
 			System.err.println("Antwort: " + response.body());
 			return null;
 		}

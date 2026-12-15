@@ -72,6 +72,7 @@ public final class CrApiAttrappe implements AutoCloseable {
 			}
 		});
 		server.start();
+		APIUtil.fehltVergessen();
 		einhaengen("http://127.0.0.1:" + port() + "/v1", TEST_KEY);
 	}
 
