@@ -795,13 +795,23 @@ public final class SeasonUmsortierung {
 		return id == null ? null : g.getRoleById(id);
 	}
 
+	/** Was zum Season-Reset wirklich passiert, je nach Schaltern modus und knopf (für /seasonsortierung). */
+	static String modusZeile(String modus, boolean knopf) {
+		if ("scharf".equalsIgnoreCase(modus)) {
+			return "Modus: scharf – zum Season-Reset geht es automatisch los.";
+		}
+		if ("aus".equalsIgnoreCase(modus)) {
+			return "Modus: aus – zum Season-Reset passiert nichts.";
+		}
+		return "Modus: vorschau – zum Season-Reset bekommt Lenni die Vorschau"
+				+ (knopf ? " mit Knopf „Ausführen“." : ", ohne Knopf; verschoben wird nichts.");
+	}
+
 	/** Für /seasonsortierung: Vorschau-Text (ohne Pings) und Datei. */
 	public static String[] vorschau(long listeMs) throws Exception {
 		Lage l = lage(listeMs, mitgliederAusDb(), spielStand(), gilde());
-		String kurz = kurzbericht(l, "Modus: " + Einstellungen.text(BEREICH, "modus", "vorschau")
-				+ " – zum Season-Reset geht " + ("scharf".equalsIgnoreCase(Einstellungen.text(BEREICH, "modus", "vorschau"))
-						? "es automatisch los." : "Lenni die Vorschau mit Knopf."),
-				false, null);
+		String kurz = kurzbericht(l, modusZeile(Einstellungen.text(BEREICH, "modus", "vorschau"),
+				Einstellungen.an(BEREICH, "knopf", false)), false, null);
 		return new String[] { kurz, detailDatei(l, kurz) };
 	}
 

@@ -386,4 +386,13 @@ class SeasonUmsortierungTest {
 		SeasonUmsortierung.pruefe();
 		assertEquals(1, post.alle.size());
 	}
+
+	@Test
+	void modusZeileSagtNurDenKnopfZuDenEsGibt() {
+		assertTrue(SeasonUmsortierung.modusZeile("vorschau", false).contains("ohne Knopf"));
+		assertFalse(SeasonUmsortierung.modusZeile("vorschau", false).contains("„Ausführen“"));
+		assertTrue(SeasonUmsortierung.modusZeile("vorschau", true).contains("mit Knopf"));
+		assertTrue(SeasonUmsortierung.modusZeile("aus", true).contains("passiert nichts"));
+		assertTrue(SeasonUmsortierung.modusZeile("SCHARF", false).contains("automatisch"));
+	}
 }
