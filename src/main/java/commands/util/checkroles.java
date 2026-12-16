@@ -229,8 +229,9 @@ public class checkroles extends ListenerAdapter {
 					}
 				}
 
-				// Check additional role for non-members (leader, coleader, elder)
-				if (expectedRoleId != null && !expectedRoleId.equals(memberRoleId)) {
+				// Check additional role for leader and coleader. Ältester bewusst nicht
+				// (Lenni 16.12.2026: Ältesten-Rolle ignorieren, sonst Dauer-Fehlalarm)
+				if (roleDB != Player.RoleType.ELDER && expectedRoleId != null && !expectedRoleId.equals(memberRoleId)) {
 					Role expectedRole = guild.getRoleById(expectedRoleId);
 					if (expectedRole == null) {
 						// Role doesn't exist in Discord server
