@@ -730,7 +730,8 @@ public class Bot extends ListenerAdapter {
 					}
 					String playerName = player.getNameDB();
 					// Anführer/Vize stehen auf der Liste, werden aber nicht erwähnt
-					boolean canPing = !ohnePing(player.getRole());
+					String verknuepftId = player.getUser() != null ? player.getUser().getUserID() : null;
+					boolean canPing = !ohnePing(player.getRole(), verknuepftId);
 
 					// Skip signed-off players (unless they opted in to pings)
 					if (datawrapper.MemberSignoff.shouldSkipPings(player.getTag())) {
@@ -802,8 +803,14 @@ public class Bot extends ListenerAdapter {
 		}
 	}
 
-	/** Anführer und Vize stehen im Reminder, bekommen aber keinen @-Ping. */
-	static boolean ohnePing(Player.RoleType rolle) {
+	/** Discord-ID (Pixel), die trotz Anführer-/Vize-Rolle weiterhin gepingt wird. */
+	static final String IMMER_PING_USER_ID = "326398089298444290";
+
+	/** Anführer und Vize stehen im Reminder, bekommen aber keinen @-Ping (Ausnahme: IMMER_PING_USER_ID). */
+	static boolean ohnePing(Player.RoleType rolle, String discordUserId) {
+		if (IMMER_PING_USER_ID.equals(discordUserId)) {
+			return false;
+		}
 		return rolle == Player.RoleType.LEADER || rolle == Player.RoleType.COLEADER;
 	}
 
