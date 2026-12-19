@@ -89,7 +89,6 @@ import webserver.api.RestApiServer;
 public class Bot extends ListenerAdapter {
 
 	private final static ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
-	private static final int MIN_LEVEL_FOR_PING = 45;
 	// Mitglieder mit dieser Rolle dürfen den Bot neustarten (zusätzlich zu Admins)
 	public static final String RESTART_ROLE_ID = "1404788307174490232";
 
@@ -730,10 +729,8 @@ public class Bot extends ListenerAdapter {
 						continue; // Skip hidden co-leaders
 					}
 					String playerName = player.getNameDB();
-					// Only ping players with level >= MIN_LEVEL_FOR_PING
-					// Ein API-Fehler bei einem Spieler kostet nur dessen Ping, nicht den Reminder
-					Integer expLevel = levelOderNull(player::getExpLevelAPI, player.getTag());
-					boolean canPing = expLevel != null && expLevel >= MIN_LEVEL_FOR_PING;
+					// Anführer/Vize stehen auf der Liste, werden aber nicht erwähnt
+					boolean canPing = !ohnePing(player.getRole());
 
 					// Skip signed-off players (unless they opted in to pings)
 					if (datawrapper.MemberSignoff.shouldSkipPings(player.getTag())) {
@@ -805,14 +802,9 @@ public class Bot extends ListenerAdapter {
 		}
 	}
 
-	/** Level des Spielers oder null, wenn die API für ihn gerade nicht antwortet. */
-	static Integer levelOderNull(java.util.function.Supplier<Integer> abruf, String tag) {
-		try {
-			return abruf.get();
-		} catch (final RuntimeException e) {
-			System.err.println("Reminder: Level von " + tag + " nicht abrufbar, ohne Ping: " + e.getMessage());
-			return null;
-		}
+	/** Anführer und Vize stehen im Reminder, bekommen aber keinen @-Ping. */
+	static boolean ohnePing(Player.RoleType rolle) {
+		return rolle == Player.RoleType.LEADER || rolle == Player.RoleType.COLEADER;
 	}
 
 	private static void sendMessagesSequentially(TextChannel channel, ArrayList<String> messages, int reminderId,
